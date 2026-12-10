@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.9",
+        "version": "0.1.10",
         "news": {
+            "0.1.10": {
+                "en": "New adapter icon: a node feeding three displays through mycelium threads",
+                "de": "Neues Adaptersymbol: ein Knoten, der über Myzelfäden drei Displays speist"
+            },
             "0.1.9": {
                 "en": "Tab5 firmware 0.10.17: no more restarts with the camera switched on; as a sensor the camera runs at 5 frames per second",
                 "de": "Tab5-Firmware 0.10.17: Keine Neustarts mehr bei eingeschalteter Kamera; als Sensor läuft die Kamera mit 5 Bildern pro Sekunde"
