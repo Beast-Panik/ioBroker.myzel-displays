@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.11",
+        "version": "0.1.12",
         "news": {
+            "0.1.12": {
+                "en": "Tab5 firmware 0.10.19: the Bluetooth pass-through only disconnects once everything sent has arrived, so large print jobs are no longer cut off",
+                "de": "Tab5-Firmware 0.10.19: Die Bluetooth-Durchreiche trennt erst, wenn alles Gesendete angekommen ist; große Druckaufträge werden nicht mehr abgeschnitten"
+            },
             "0.1.11": {
                 "en": "Bluetooth pass-through for label printers: other adapters (such as needalabel) can talk to BLE printers through a Tab5. Tab5 firmware 0.10.18",
                 "de": "Bluetooth-Durchreiche für Etikettendrucker: Andere Adapter (etwa needalabel) können über ein Tab5 mit BLE-Druckern sprechen. Tab5-Firmware 0.10.18"
