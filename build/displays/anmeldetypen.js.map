@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["../../src/displays/anmeldetypen.ts"],
+  "sourcesContent": ["import type { Kopplung as BasisKopplung, Kopplungsanfrage as BasisKopplungsanfrage } from '../basis/kopplung';\n\n// Anmeldung eines Displays; die allgemeinen Teile stehen in basis/anmeldung.ts.\nexport interface Geraet {\n    modell: string;\n    firmware: string;\n    breite: number;\n    hoehe: number;\n    // Raster der Kachelseiten; \u00E4ltere Firmware nennt es nicht\n    raster?: { spalten: number; zeilen: number };\n}\n\nexport interface Hallo {\n    t: 'hallo';\n    v: number;\n    display: string;\n    zugang: string;\n    geraet: Geraet;\n    max: number;\n}\n\nexport interface Koppeln {\n    t: 'koppeln';\n    v: number;\n    geheimnis: string;\n    display: string;\n    geraet: Geraet;\n    max: number;\n}\n\nexport type Kopplung = BasisKopplung<Koppeln>;\nexport type Kopplungsanfrage = BasisKopplungsanfrage<Koppeln>;\n\nexport const GEGENSTELLE = { name: 'Display', genitiv: 'des Displays' };\n\n// Pfad des WebSocket; die App nutzt /v1 an einem anderen Port\nexport const PFAD = '/display';\nexport const VERSIONEN = [1];\n"],
+  "mappings": ";;;;;;;;;;;;;;;;;;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AAiCO,MAAM,cAAc,EAAE,MAAM,WAAW,SAAS,eAAe;AAG/D,MAAM,OAAO;AACb,MAAM,YAAY,CAAC,CAAC;",
+  "names": []
+}

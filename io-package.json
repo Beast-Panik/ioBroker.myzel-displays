@@ -1,0 +1,193 @@
+{
+    "common": {
+        "name": "myzel-displays",
+        "version": "0.1.8",
+        "news": {
+            "0.1.8": {
+                "en": "Tab5 firmware 0.10.16: the default place is now the made-up Musterstadt; tests and tools use it as well",
+                "de": "Tab5-Firmware 0.10.16: Der voreingestellte Ort ist jetzt das erfundene Musterstadt; Tests und Werkzeuge nutzen es ebenso"
+            },
+            "0.1.7": {
+                "en": "Tab5 firmware 0.10.15: the nodes of the home page sit further out, so the side margin is closer to the one at the top and bottom",
+                "de": "Tab5-Firmware 0.10.15: Die Knoten der Startseite sitzen weiter außen, der seitliche Rand gleicht sich dem oben und unten an"
+            },
+            "0.1.6": {
+                "en": "Names for Bluetooth sensors: in the result of the Bluetooth search and as a table in the new Bluetooth tab of the instance settings (with type, last readings and display); reading rows without their own name show the sensor name on the display. Set up display: tiles can be expanded one by one and only show the fields of their content; news tiles choose one RSS source or all",
+                "de": "Namen für Bluetooth-Sensoren: im Ergebnis der Bluetooth-Suche und als Tabelle im neuen Reiter „Bluetooth“ der Instanzeinstellungen (mit Typ, letzten Werten und Display); Messwert-Zeilen ohne eigenen Namen zeigen am Display den Sensornamen. Anzeige einrichten: Kacheln einzeln aufklappbar mit nur den Feldern ihres Inhalts; Nachrichten-Kacheln wählen eine RSS-Quelle oder alle"
+            },
+            "0.1.5": {
+                "en": "Additional pages return to the home page after a configurable time without touch (default 60 s, 0 = never); Bluetooth sensor search in the device manager; the Bluetooth proxy reads unencrypted Xiaomi MiBeacon; waste calendar from iCal addresses with calendar storage, bins with label and colour, single and combined view; Tab5 firmware 0.10.14",
+                "de": "Weitere Seiten kehren nach einer einstellbaren Zeit ohne Berührung zur Startseite zurück (Vorgabe 60 s, 0 = nie); Suche nach Bluetooth-Sensoren im Gerätemanager; der Bluetooth-Proxy liest unverschlüsseltes Xiaomi MiBeacon; Abfallkalender aus iCal-Adressen mit Kalenderspeicher, Tonnen mit Beschriftung und Farbe, einzeln und gesammelt; Tab5-Firmware 0.10.14"
+            },
+            "0.1.4": {
+                "en": "Tests use neutral example addresses",
+                "de": "Tests mit neutralen Beispieladressen"
+            },
+            "0.1.3": {
+                "en": "Own menu entry Display manager without an extra Config manager; Tab5 firmware 0.10.10: brightness slider at the bottom of the clock card (on battery with dimming: the battery brightness), the adapter keeps the value; brightness follows perception and starts where the backlight reacts, stored values are converted once so the displays stay as bright as before; questions name the display by its name; the firmware question shows the old and the new version",
+                "de": "Eigener Menüpunkt Display-Manager ohne zusätzlichen Config manager; Tab5-Firmware 0.10.10: Helligkeitsregler unten in der Uhr-Karte (im Akkubetrieb mit „dunkler“ die Helligkeit für den Akku), der Adapter übernimmt den Wert; Helligkeit nach dem Empfinden ab der Stufe, auf die die Beleuchtung reagiert, gespeicherte Werte werden einmal umgerechnet, damit die Displays so hell bleiben wie vorher; Abfragen nennen das Display mit seinem Namen; die Firmware-Abfrage zeigt alte und neue Version"
+            },
+            "0.1.2": {
+                "en": "Display firmware comes with the adapter from GitHub (Tab5 0.10.6), no upload needed; the card shows when an update is ready; menu entry without warning",
+                "de": "Display-Firmware kommt mit dem Adapter von GitHub (Tab5 0.10.6), kein Hochladen nötig; die Karte zeigt, wenn ein Update bereitliegt; Menüpunkt ohne Warnung"
+            },
+            "0.1.1": {
+                "en": "Own menu entry \"Display manager\", displays can be renamed, clear labels for the states of the tiles (brightness, colour temperature, colour), warning when no place name is set",
+                "de": "Eigener Menüpunkt „Display-Manager“, Displays lassen sich umbenennen, eindeutige Beschriftung der Datenpunkte der Kacheln (Helligkeit, Weißton, Farbe), Warnung ohne Ortsnamen"
+            },
+            "0.1.0": {
+                "en": "First working version: pairing with code or key, home page and tile pages (Material Design) with lights, thermostat, blinds, news, weather, departures, radio and announcements, display sensors (motion, camera, noise, Bluetooth proxy), firmware updates over WiFi",
+                "de": "Erste funktionsfähige Version: Koppeln mit Code oder Schlüssel, Startseite und Kachelseiten (Material Design) mit Licht, Thermostat, Rollladen, Nachrichten, Wetter, Abfahrten, Radio und Durchsagen, Sensoren der Displays (Bewegung, Kamera, Geräusch, Bluetooth-Proxy), Firmware-Updates über WLAN"
+            },
+            "0.0.1": {
+                "en": "Adapter skeleton, no function yet",
+                "de": "Gerüst des Adapters, noch ohne Funktion"
+            }
+        },
+        "titleLang": {
+            "en": "Myzel Displays",
+            "de": "Myzel-Displays"
+        },
+        "desc": {
+            "en": "Supplies the Myzel displays with content from ioBroker",
+            "de": "Versorgt die Myzel-Displays mit Inhalten aus ioBroker"
+        },
+        "authors": [
+            "Beast-Panik <55361239+Beast-Panik@users.noreply.github.com>"
+        ],
+        "keywords": [
+            "display",
+            "tab5",
+            "myzel"
+        ],
+        "platform": "Javascript/Node.js",
+        "icon": "myzel-displays.png",
+        "enabled": true,
+        "loglevel": "info",
+        "tier": 3,
+        "mode": "daemon",
+        "type": "hardware",
+        "compact": false,
+        "connectionType": "local",
+        "dataSource": "push",
+        "adminUI": {
+            "config": "json",
+            "tab": "html"
+        },
+        "adminTab": {
+            "name": {
+                "en": "Display manager",
+                "de": "Display-Manager",
+                "ru": "Display manager",
+                "pt": "Display manager",
+                "nl": "Display manager",
+                "fr": "Display manager",
+                "it": "Display manager",
+                "es": "Display manager",
+                "pl": "Display manager",
+                "uk": "Display manager",
+                "zh-cn": "Display manager"
+            },
+            "link": "jsonTab.json"
+        },
+        "dependencies": [
+            {
+                "js-controller": ">=7.2.2"
+            }
+        ],
+        "globalDependencies": [
+            {
+                "admin": ">=8.0.11"
+            }
+        ],
+        "messagebox": true,
+        "supportedMessages": {
+            "deviceManager": false,
+            "custom": true
+        }
+    },
+    "native": {
+        "port": 8096,
+        "adressen": [],
+        "ortName": "",
+        "lat": "",
+        "lon": "",
+        "livehubUrl": "https://livehub.pan1k.de",
+        "livehubZugang": "",
+        "feeds": [
+            {
+                "url": "https://www.tagesschau.de/index~rss2.xml",
+                "name": "tagesschau",
+                "anzahl": 5
+            }
+        ],
+        "sender": [
+            {
+                "name": "1LIVE",
+                "url": "https://wdr-1live-live.icecastssl.wdr.de/wdr/1live/live/mp3/128/stream.mp3"
+            }
+        ],
+        "abfallKalender": [],
+        "abfallTonnen": [],
+        "bleNamen": []
+    },
+    "objects": [],
+    "instanceObjects": [
+        {
+            "_id": "",
+            "type": "meta",
+            "common": {
+                "name": {
+                    "de": "Dateien (Firmware)",
+                    "en": "Files (firmware)"
+                },
+                "type": "meta.user"
+            },
+            "native": {}
+        },
+        {
+            "_id": "info",
+            "type": "channel",
+            "common": {
+                "name": {
+                    "en": "Information",
+                    "de": "Information"
+                }
+            },
+            "native": {}
+        },
+        {
+            "_id": "info.connection",
+            "type": "state",
+            "common": {
+                "role": "indicator.connected",
+                "name": {
+                    "en": "Server for displays is running",
+                    "de": "Server für Displays läuft"
+                },
+                "type": "boolean",
+                "read": true,
+                "write": false,
+                "def": false
+            },
+            "native": {}
+        },
+        {
+            "_id": "quellen",
+            "type": "channel",
+            "common": {
+                "name": {
+                    "de": "Abgerufene Daten",
+                    "en": "Fetched data"
+                }
+            },
+            "native": {}
+        }
+    ],
+    "encryptedNative": [
+        "livehubZugang"
+    ],
+    "protectedNative": [
+        "livehubZugang"
+    ]
+}

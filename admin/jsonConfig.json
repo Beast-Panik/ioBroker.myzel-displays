@@ -1,0 +1,299 @@
+{
+    "i18n": true,
+    "type": "tabs",
+    "items": {
+        "_allgemein": {
+            "type": "panel",
+            "label": "General",
+            "items": {
+                "port": {
+                    "type": "port",
+                    "label": "Port for displays",
+                    "min": 1024,
+                    "max": 65535,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 3
+                },
+                "adressen": {
+                    "type": "chips",
+                    "label": "Addresses for displays",
+                    "help": "Addresses help",
+                    "xs": 12,
+                    "md": 9
+                }
+            }
+        },
+        "_quellen": {
+            "type": "panel",
+            "label": "Sources",
+            "items": {
+                "_wetter": {
+                    "type": "header",
+                    "text": "Weather and sun",
+                    "size": 4
+                },
+                "ortName": {
+                    "type": "text",
+                    "label": "Place name",
+                    "help": "Place help",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "maxLength": 60
+                },
+                "lat": {
+                    "type": "text",
+                    "label": "Latitude",
+                    "help": "Empty = system settings",
+                    "xs": 6,
+                    "sm": 3,
+                    "md": 2
+                },
+                "lon": {
+                    "type": "text",
+                    "label": "Longitude",
+                    "help": "Empty = system settings",
+                    "xs": 6,
+                    "sm": 3,
+                    "md": 2
+                },
+                "_livehub": {
+                    "type": "header",
+                    "text": "Departures (Livehub)",
+                    "size": 4,
+                    "newLine": true
+                },
+                "livehubUrl": {
+                    "type": "text",
+                    "label": "Livehub address",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4
+                },
+                "livehubZugang": {
+                    "type": "password",
+                    "label": "Device access (ld_…)",
+                    "help": "Read only access help",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4
+                },
+                "_rss": {
+                    "type": "header",
+                    "text": "News ticker (RSS)",
+                    "size": 4,
+                    "newLine": true
+                },
+                "feeds": {
+                    "type": "table",
+                    "xs": 12,
+                    "noDelete": false,
+                    "items": [
+                        {
+                            "type": "text",
+                            "attr": "url",
+                            "title": "Address of the feed",
+                            "width": "60%",
+                            "validator": "!data.url || /^https?:\\/\\//.test(data.url)"
+                        },
+                        {
+                            "type": "text",
+                            "attr": "name",
+                            "title": "Source in the ticker",
+                            "width": "25%",
+                            "maxLength": 40
+                        },
+                        {
+                            "type": "number",
+                            "attr": "anzahl",
+                            "title": "Headlines",
+                            "width": "15%",
+                            "min": 1,
+                            "max": 10,
+                            "default": 5
+                        }
+                    ]
+                },
+                "_abfall": {
+                    "type": "header",
+                    "text": "Waste calendar",
+                    "size": 4,
+                    "newLine": true
+                },
+                "_abfallHinweis": {
+                    "type": "staticText",
+                    "text": "Waste calendar help",
+                    "xs": 12
+                },
+                "abfallKalender": {
+                    "type": "table",
+                    "xs": 12,
+                    "noDelete": false,
+                    "items": [
+                        {
+                            "type": "text",
+                            "attr": "url",
+                            "title": "Calendar address (iCal)",
+                            "width": "100%",
+                            "validator": "!data.url || /^https?:\\/\\//.test(data.url)",
+                            "maxLength": 500
+                        }
+                    ]
+                },
+                "_abfallLesen": {
+                    "type": "sendTo",
+                    "label": "Read bins from the calendars",
+                    "command": "abfallTonnen",
+                    "jsonData": "{\"urls\": ${JSON.stringify((data.abfallKalender || []).map(k => k.url))}, \"tonnen\": ${JSON.stringify(data.abfallTonnen || [])}}",
+                    "useNative": true,
+                    "showProcess": true,
+                    "variant": "outlined",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "newLine": true
+                },
+                "_abfallLoeschen": {
+                    "type": "sendTo",
+                    "label": "Delete calendar storage",
+                    "command": "abfallLoeschen",
+                    "jsonData": "{}",
+                    "showProcess": true,
+                    "variant": "outlined",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "confirm": {
+                        "text": "Delete calendar storage question",
+                        "title": "Delete calendar storage",
+                        "ok": "Delete",
+                        "cancel": "Cancel"
+                    }
+                },
+                "abfallTonnen": {
+                    "type": "table",
+                    "xs": 12,
+                    "noDelete": false,
+                    "newLine": true,
+                    "items": [
+                        {
+                            "type": "text",
+                            "attr": "text",
+                            "title": "Text in the calendar contains",
+                            "width": "38%",
+                            "maxLength": 100
+                        },
+                        {
+                            "type": "text",
+                            "attr": "name",
+                            "title": "Label on the display",
+                            "width": "25%",
+                            "maxLength": 30
+                        },
+                        {
+                            "type": "color",
+                            "attr": "farbe",
+                            "title": "Colour",
+                            "width": "25%"
+                        },
+                        {
+                            "type": "checkbox",
+                            "attr": "anzeigen",
+                            "title": "Show",
+                            "width": "12%",
+                            "default": true
+                        }
+                    ]
+                },
+                "_radio": {
+                    "type": "header",
+                    "text": "Radio stations",
+                    "size": 4,
+                    "newLine": true
+                },
+                "sender": {
+                    "type": "table",
+                    "xs": 12,
+                    "items": [
+                        {
+                            "type": "text",
+                            "attr": "name",
+                            "title": "Name",
+                            "width": "30%",
+                            "maxLength": 40
+                        },
+                        {
+                            "type": "text",
+                            "attr": "url",
+                            "title": "Stream (MP3, http or https)",
+                            "width": "70%",
+                            "validator": "!data.url || /^https?:\\/\\//.test(data.url)"
+                        }
+                    ]
+                }
+            }
+        },
+        "_bluetooth": {
+            "type": "panel",
+            "label": "Bluetooth",
+            "items": {
+                "_bleNamen": {
+                    "type": "header",
+                    "text": "Names of the Bluetooth sensors",
+                    "size": 4,
+                    "newLine": true
+                },
+                "_bleHinweis": {
+                    "type": "staticText",
+                    "text": "Bluetooth names help",
+                    "xs": 12
+                },
+                "_bleLaden": {
+                    "type": "sendTo",
+                    "label": "Load sensors",
+                    "command": "bleNamen",
+                    "jsonData": "{\"zeilen\": ${JSON.stringify(data.bleNamen || [])}}",
+                    "useNative": true,
+                    "showProcess": true,
+                    "variant": "outlined",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "newLine": true
+                },
+                "bleNamen": {
+                    "type": "table",
+                    "xs": 12,
+                    "newLine": true,
+                    "noDelete": false,
+                    "items": [
+                        {
+                            "type": "text",
+                            "attr": "mac",
+                            "title": "MAC address",
+                            "width": "29%",
+                            "maxLength": 40,
+                            "validator": "!data.mac || /^([0-9a-fA-F]{2}[:\\-]?){5}[0-9a-fA-F]{2}$/.test(data.mac.trim())",
+                            "validatorErrorText": "For example 4C:65:A8:00:00:01"
+                        },
+                        {
+                            "type": "text",
+                            "attr": "name",
+                            "title": "Name",
+                            "width": "25%",
+                            "maxLength": 40
+                        },
+                        {
+                            "type": "text",
+                            "attr": "info",
+                            "title": "Last heard",
+                            "width": "46%",
+                            "disabled": true
+                        }
+                    ]
+                }
+            }
+        }
+    }
+}

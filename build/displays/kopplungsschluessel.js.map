@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["../../src/displays/kopplungsschluessel.ts"],
+  "sourcesContent": ["// Kopplungsschl\u00FCssel, den der Admin anzeigt und den man auf der Einrichtungsseite des Displays eintr\u00E4gt (KONZEPT-DISPLAYS.md,\n// Abschnitt 6). Die Seite l\u00E4uft im eigenen, verschl\u00FCsselten WLAN des Displays; der Schl\u00FCssel geht nie offen durchs Heimnetz.\nexport interface Schluesselangaben {\n    adapterId: string;\n    fingerabdruck: string;\n    geheimnis: string;\n    adressen: string[];\n}\n\n// Format des Schl\u00FCssels, unabh\u00E4ngig von der Protokollversion\nexport const SCHLUESSELFORMAT = 1;\n\nexport function schluesselText(s: Schluesselangaben): string {\n    const teile = [\n        ['v', String(SCHLUESSELFORMAT)],\n        ['a', s.adapterId],\n        ['f', s.fingerabdruck],\n        ['g', s.geheimnis],\n        ...s.adressen.map(h => ['h', h]),\n    ];\n    return `myzeldisplay://koppeln?${teile.map(([k, w]) => `${k}=${encodeURIComponent(w)}`).join('&')}`;\n}\n"],
+  "mappings": ";;;;;;;;;;;;;;;;;;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AAUO,MAAM,mBAAmB;AAEzB,SAAS,eAAe,GAA8B;AACzD,QAAM,QAAQ;AAAA,IACV,CAAC,KAAK,OAAO,gBAAgB,CAAC;AAAA,IAC9B,CAAC,KAAK,EAAE,SAAS;AAAA,IACjB,CAAC,KAAK,EAAE,aAAa;AAAA,IACrB,CAAC,KAAK,EAAE,SAAS;AAAA,IACjB,GAAG,EAAE,SAAS,IAAI,OAAK,CAAC,KAAK,CAAC,CAAC;AAAA,EACnC;AACA,SAAO,0BAA0B,MAAM,IAAI,CAAC,CAAC,GAAG,CAAC,MAAM,GAAG,CAAC,IAAI,mBAAmB,CAAC,CAAC,EAAE,EAAE,KAAK,GAAG,CAAC;AACrG;",
+  "names": []
+}

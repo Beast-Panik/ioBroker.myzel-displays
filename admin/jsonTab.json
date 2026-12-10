@@ -1,0 +1,13 @@
+{
+    "i18n": true,
+    "type": "panel",
+    "items": {
+        "_displays": {
+            "type": "deviceManager",
+            "xs": 12,
+            "style": {
+                "height": "calc(100vh - 140px)"
+            }
+        }
+    }
+}

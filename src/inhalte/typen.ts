@@ -1,0 +1,326 @@
+// Inhalte und Nachrichten nach dem Aufbau wie in protokoll/v1; die Schemas prüfen sie in den Tests.
+
+export type Himmel =
+    | 'unbekannt'
+    | 'klar'
+    | 'heiter'
+    | 'bewoelkt'
+    | 'nebel'
+    | 'wind'
+    | 'regen'
+    | 'schneeregen'
+    | 'schnee'
+    | 'hagel'
+    | 'gewitter';
+
+export type Verkehrsmittel = 'sbahn' | 'bus' | 'ubahn' | 'tram' | 'regio' | 'fern' | 'sev' | 'sonst';
+
+export interface Stunde {
+    z: number;
+    t: number | null;
+    r: number | null;
+    h: Himmel;
+    tag: boolean;
+}
+
+export interface Wetter {
+    art: 'wetter';
+    ort: string;
+    temp: number | null;
+    himmel: Himmel;
+    tag: boolean;
+    max: number | null;
+    min: number | null;
+    regen: number | null;
+    stunden: Stunde[];
+    zeit: number;
+    fehler?: string;
+}
+
+export interface Abfahrt {
+    linie: string;
+    mittel: Verkehrsmittel;
+    ziel: string;
+    ts: number;
+    plan: number;
+    verspaetung?: number | null;
+    echtzeit: boolean;
+    faellt: boolean;
+}
+
+export interface Tafel {
+    art: 'tafel';
+    name: string;
+    halt: string;
+    fehler?: string;
+    abfahrten: Abfahrt[];
+}
+
+export interface Messzeile {
+    name: string;
+    wert: string;
+    zusatz?: string;
+    erreichbar?: boolean | null;
+    zeit?: number | null;
+}
+
+export interface Messwerte {
+    art: 'messwerte';
+    titel: string;
+    zeilen: Messzeile[];
+}
+
+export interface Sonne {
+    art: 'sonne';
+    titel?: string;
+    lat: number;
+    lon: number;
+}
+
+export interface Sender {
+    name: string;
+    url: string;
+}
+
+export interface Radio {
+    art: 'radio';
+    sender: Sender[];
+}
+
+export interface Text {
+    art: 'text';
+    titel: string;
+    wert: string;
+    info?: string;
+}
+
+export interface Schalter {
+    art: 'schalter';
+    titel: string;
+    an: boolean | null;
+    schreibbar: boolean;
+    erreichbar?: boolean | null;
+    info?: string;
+}
+
+export interface Licht {
+    art: 'licht';
+    titel: string;
+    an: boolean | null;
+    hell: number | null;
+    // Weißton 0 (warm) bis 100 (kalt), dazu die Farbtemperatur in Kelvin, wenn bekannt
+    weiss?: number | null;
+    kelvin?: number | null;
+    // Farbe als #rrggbb
+    farbe?: string | null;
+    schreibbar: boolean;
+    erreichbar?: boolean | null;
+}
+
+export interface Thermostat {
+    art: 'thermostat';
+    titel: string;
+    ist: number | null;
+    soll: number | null;
+    min: number;
+    max: number;
+    schritt: number;
+    einheit: string;
+    schreibbar: boolean;
+}
+
+export interface Rollladen {
+    art: 'rollladen';
+    titel: string;
+    // 0 = geschlossen, 100 = offen
+    position: number | null;
+    stopp: boolean;
+    schreibbar: boolean;
+}
+
+export interface Nachrichten {
+    art: 'nachrichten';
+    titel: string;
+    meldungen: Meldung[];
+    fehler?: string;
+}
+
+export interface Meldung {
+    quelle: string;
+    titel: string;
+}
+
+export interface Ticker {
+    art: 'ticker';
+    meldungen: Meldung[];
+    fehler?: string;
+}
+
+export interface Abfall {
+    art: 'abfall';
+    titel: string;
+    // nach Tagen sortiert; eine Tonne für die Einzelansicht, sonst alle
+    tonnen: { name: string; farbe: string; tage: number | null; datum?: string }[];
+    fehler?: string;
+}
+
+export type Inhalt =
+    | Abfall
+    | Wetter
+    | Tafel
+    | Messwerte
+    | Sonne
+    | Radio
+    | Text
+    | Schalter
+    | Licht
+    | Thermostat
+    | Rollladen
+    | Nachrichten
+    | Ticker;
+
+export interface Kachelplatz {
+    x: number;
+    y: number;
+    b: number;
+    h: number;
+    inhalt: string;
+}
+
+export interface Anzeige {
+    helligkeit: number;
+    akkuDimmen: boolean;
+    akkuHelligkeit: number;
+    zeitplan: string[] | null;
+    wachSek: number;
+    startNachSek?: number;
+    kamera?: { an: boolean; benutzer?: string; passwort?: string; drehung?: number };
+    sensoren?: {
+        bewegungWeckt?: boolean;
+        kamera?: boolean;
+        anwesenheitWeckt?: boolean;
+        autoHelligkeit?: boolean;
+        geraeusch?: boolean;
+        ble?: boolean;
+    };
+}
+
+export interface Stand {
+    t: 'stand';
+    start: (string | null)[];
+    ticker: string | null;
+    seiten: { titel: string; kacheln: Kachelplatz[] }[];
+    anzeige: Anzeige;
+}
+
+export interface Befehl {
+    t: 'befehl';
+    n?: number;
+    helligkeit?: number;
+    an?: boolean;
+    seite?: number;
+    meldung?: { titel: string; text: string; dauer?: number } | null;
+    neustart?: true;
+    // wie Antippen: Bildschirm für wachSek an, auch außerhalb des Zeitplans
+    wecken?: true;
+    radio?: { sender?: number; lautstaerke?: number };
+    // einmal abspielen; das Radio pausiert und läuft danach weiter
+    durchsage?: { url: string; lautstaerke?: number };
+    update?: { version: string; groesse: number; sha256: string };
+    // Bluetooth-Sensoren so viele Sekunden suchen; ab Tab5 0.10.13
+    bleSuche?: number;
+}
+
+// Vom Display nach der Anmeldung
+export interface Ereignis {
+    t: 'ereignis';
+    n: number;
+    inhalt: string;
+    setze: Setze;
+}
+
+// Genau eines der Felder
+export interface Setze {
+    an?: boolean;
+    hell?: number;
+    weiss?: number;
+    farbe?: string;
+    soll?: number;
+    position?: number;
+    stopp?: true;
+}
+
+export interface DisplayMesswerte {
+    rssi?: number;
+    akku?: number | null;
+    laden?: boolean;
+    netzteil?: boolean;
+    spannung?: number | null;
+    strom?: number | null;
+    chiptemp?: number | null;
+    laufzeit?: number;
+    speicher?: number;
+    bewegt?: number;
+    lage?: string;
+    anwesend?: boolean;
+    raumhell?: number;
+    geraeusch?: number;
+    an?: boolean;
+    helligkeit?: number;
+    // am Display eingestellt (Regler auf der Gerätekarte), einmal nach dem Loslassen; ab Tab5 0.10.7
+    hellAmDisplay?: number;
+    // ebenso, im Akkubetrieb mit „dunkler“: die Helligkeit für den Akku
+    akkuHellAmDisplay?: number;
+    seite?: number;
+    radio?: { sender: number; lautstaerke?: number; titel?: string };
+}
+
+// Bluetooth-Proxy: Werte von Sensoren in der Nähe
+export const BLE_WERTE = [
+    'temperatur',
+    'feuchte',
+    'batterie',
+    'spannung',
+    'druck',
+    'helligkeit',
+    'co2',
+    'bewegung',
+    'oeffnung',
+    'taste',
+] as const;
+export type BleWert = (typeof BLE_WERTE)[number];
+export interface BleGeraet {
+    mac: string;
+    name?: string;
+    rssi: number;
+    typ: 'bthome' | 'pvvx' | 'xiaomi';
+    werte: Partial<Record<BleWert, number>>;
+}
+
+// Ergebnis einer Bluetooth-Suche: wie der Proxy die Daten eines Geräts lesen kann
+export type BleFormat =
+    | 'bthome'
+    | 'pvvx'
+    | 'atc'
+    | 'xiaomi'
+    | 'bthome-verschluesselt'
+    | 'xiaomi-verschluesselt'
+    | 'xiaomi-ohne-werte'
+    | 'qingping'
+    | 'unlesbar';
+export interface BleFund {
+    mac: string;
+    name?: string;
+    rssi: number;
+    format: BleFormat;
+    produkt?: number;
+}
+
+export type VomDisplay =
+    | Ereignis
+    | { t: 'ble'; geraete: BleGeraet[] }
+    | { t: 'bleSuche'; sek: number; geraete: BleFund[] }
+    | { t: 'messwerte'; werte: DisplayMesswerte }
+    | { t: 'hole'; ab: number; laenge: number }
+    | { t: 'update'; stand: 'laedt' | 'fertig' | 'fehler'; prozent?: number; text?: string }
+    | { t: 'quittung'; n: number; ok: boolean; text?: string };

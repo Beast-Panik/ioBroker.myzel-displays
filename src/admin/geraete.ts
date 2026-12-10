@@ -1,0 +1,876 @@
+import type { AdapterInstance } from '@iobroker/adapter-core';
+import {
+    type ActionContext,
+    type ConfigItemAny,
+    type DeviceInfo,
+    type DeviceLoadContext,
+    DeviceManagement,
+    type DeviceRefreshResponse,
+    type InstanceDetails,
+    type InstanceRefreshResponse,
+    type JsonFormSchema,
+} from '@iobroker/dm-utils';
+import { GRENZEN, type Protokoll } from '../basis/grenzen';
+import { NAME_LAENGE, type Displayablage, type DisplayDaten, nameAus } from '../displays/ablage';
+import { BLE_NAME_LAENGE, type BleAblage, fundBeschreiben } from '../displays/ble';
+import type { Kopplung, Kopplungsanfrage } from '../displays/anmeldetypen';
+import type { Codeanfrage, Codekopplung } from '../displays/codekopplung';
+import type { Dienst } from '../displays/dienst';
+import { schluesselText } from '../displays/kopplungsschluessel';
+import { leseAbbild, vergleicheVersion } from '../firmware/abbild';
+import { type Mitgeliefert, neuereFuer } from '../firmware/mitgeliefert';
+import type { Firmwareverteilung } from '../firmware/verteilung';
+import { RASTER_VORGABE, einstellungenAus } from '../inhalte/einstellungen';
+import type { Quellstand, Verteiler } from '../inhalte/verteiler';
+import { ausFormular, formular } from './anzeigeformular';
+
+type Text = ioBroker.Translated;
+
+/** Was der Gerätemanager vom laufenden Adapter braucht; fehlt, solange der Server nicht läuft. */
+export interface Betrieb {
+    adapterId: string;
+    fingerabdruck: string;
+    adressen: () => string[];
+    kopplung: Kopplung;
+    codekopplung: Codekopplung;
+    dienst: Dienst;
+    ablage: Displayablage;
+    verteiler?: Verteiler;
+    firmware?: Firmwareverteilung;
+    quellen?: () => Quellstand;
+    feedNamen?: () => string[];
+    // Namen der Bluetooth-Sensoren des Proxys
+    ble?: BleAblage;
+    // Firmware-Abbilder im Dateispeicher der Instanz (Ordner firmware)
+    lies?: (pfad: string) => Promise<Buffer>;
+    // Firmware, die mit dem Adapter von GitHub kam; der übliche Weg, weil im Admin nichts hochgeladen wird
+    mitgeliefert?: () => Promise<Mitgeliefert[]>;
+    verschluessele?: (text: string) => string;
+}
+
+export interface VerwaltungOptionen {
+    namespace: string;
+    log: Protokoll;
+    betrieb: () => Betrieb | undefined;
+    warteMs?: number;
+    // Takt, in dem lange Abläufe die Fortschrittsanzeige auffrischen; der Admin gibt eine Antwort sonst nach
+    // etwa einer Minute auf und die Anzeige bleibt stehen
+    taktMs?: number;
+}
+
+const MINUTEN = GRENZEN.einmalMs / 60_000;
+
+const T = {
+    koppeln: { en: 'Pair with key', de: 'Mit Schlüssel koppeln' },
+    mitCode: { en: 'Pair', de: 'Koppeln' },
+    ablehnen: { en: 'Reject', de: 'Ablehnen' },
+    code: { en: 'Code shown on the display', de: 'Code vom Display' },
+    wartet: { en: 'Waiting for pairing', de: 'Wartet auf Kopplung' },
+    codeFalsch: { en: 'Wrong code.', de: 'Der Code stimmt nicht.' },
+    codeGesperrt: {
+        en: 'Wrong code three times. The display starts a new request with a new code.',
+        de: 'Dreimal falscher Code. Das Display stellt eine neue Anfrage mit neuem Code.',
+    },
+    anfrageWeg: {
+        en: 'This display is no longer waiting. Refresh the list.',
+        de: 'Dieses Display wartet nicht mehr. Bitte die Liste neu laden.',
+    },
+    entfernen: { en: 'Remove', de: 'Entfernen' },
+    weiter: { en: 'Next', de: 'Weiter' },
+    schluessel: { en: 'Pairing key', de: 'Kopplungsschlüssel' },
+    codeAnleitung: {
+        en: 'Enter the six-digit code shown on the display. It only matches if nobody sits in between.',
+        de: 'Den sechsstelligen Code eingeben, den das Display zeigt. Er passt nur, wenn niemand dazwischensitzt.',
+    },
+    anleitung: {
+        en: `Only needed if the display does not find ioBroker by itself (for example ioBroker in Docker without host network). 1. Copy the key. 2. Connect to the display's own WLAN (name and password are shown on the display) and open its setup page. 3. Paste the key there and save. 4. Once the display shows "Waiting for confirmation", press Next. The key is valid for ${MINUTEN} minutes and once only.`,
+        de: `Nur nötig, wenn das Display ioBroker nicht von selbst findet (etwa ioBroker in Docker ohne Host-Netz). 1. Schlüssel kopieren. 2. Mit dem eigenen WLAN des Displays verbinden (Name und Kennwort stehen auf dem Display) und dessen Einrichtungsseite öffnen. 3. Den Schlüssel dort einfügen und speichern. 4. Sobald das Display „Warte auf Bestätigung“ zeigt, auf Weiter drücken. Der Schlüssel gilt ${MINUTEN} Minuten und nur einmal.`,
+    },
+    warte: { en: 'Waiting for the display', de: 'Warte auf das Display' },
+    verbunden: { en: 'Connected', de: 'Verbunden' },
+    getrennt: { en: 'Not connected', de: 'Nicht verbunden' },
+    laeuftNicht: {
+        en: 'The adapter is not running. The cause is in the log.',
+        de: 'Der Adapter läuft nicht. Die Ursache steht im Log.',
+    },
+    fehler: {
+        en: 'That did not work. The cause is in the log.',
+        de: 'Das hat nicht geklappt. Die Ursache steht im Log.',
+    },
+    keineAdresse: {
+        en: 'No address of the adapter is known. Please enter it in the settings.',
+        de: 'Keine Adresse des Adapters bekannt. Bitte in den Einstellungen eintragen.',
+    },
+    abgelaufen: {
+        en: 'No display has responded. The key is no longer valid.',
+        de: 'Kein Display hat sich gemeldet. Der Schlüssel gilt nicht mehr.',
+    },
+    weg: {
+        en: 'The display has disconnected. Please pair again.',
+        de: 'Das Display hat die Verbindung getrennt. Bitte neu koppeln.',
+    },
+    displayWeg: { en: 'This display no longer exists.', de: 'Dieses Display gibt es nicht mehr.' },
+    einrichten: { en: 'Set up display', de: 'Anzeige einrichten' },
+    uebernehmen: { en: 'Copy settings from another display', de: 'Einstellungen von anderem Display übernehmen' },
+    umbenennen: { en: 'Rename', de: 'Umbenennen' },
+    name: { en: 'Name of the display', de: 'Name des Displays' },
+    nameHilfe: {
+        en: 'For example the room. Empty: the ID. The ID itself stays the same.',
+        de: 'Zum Beispiel der Raum. Leer: die Kennung. Die Kennung selbst bleibt gleich.',
+    },
+    vonDisplay: { en: 'From display', de: 'Von Display' },
+    keinAnderes: { en: 'There is no other display.', de: 'Es gibt kein anderes Display.' },
+    neustart: { en: 'Restart', de: 'Neu starten' },
+    bluetooth: { en: 'Search Bluetooth sensors', de: 'Bluetooth-Sensoren suchen' },
+    bleAnleitung: {
+        en: 'The display searches actively for Bluetooth sensors and shows which ones the proxy can read. Other devices such as phones are not shown. The Bluetooth proxy must be switched on in the Screen tab.',
+        de: 'Das Display sucht aktiv nach Bluetooth-Sensoren und zeigt, welche der Proxy lesen kann. Andere Geräte wie Handys erscheinen nicht. Der Bluetooth-Proxy muss im Reiter „Bildschirm“ eingeschaltet sein.',
+    },
+    bleDauer: { en: 'Duration', de: 'Dauer' },
+    suchen: { en: 'Search', de: 'Suchen' },
+    fertig: { en: 'Done', de: 'Fertig' },
+    bleName: { en: 'Name of the sensor', de: 'Name des Sensors' },
+    namenSpeichern: { en: 'Save names', de: 'Namen speichern' },
+    bleNamenHinweis: {
+        en: 'Names apply in ioBroker and on the displays (rows without their own name). The data points stay under ble.<MAC>. Empty: the name the sensor sends. All names: instance settings, tab Bluetooth.',
+        de: 'Die Namen gelten in ioBroker und auf den Displays (Zeilen ohne eigenen Namen). Die Datenpunkte bleiben unter ble.<MAC>. Leer: der Name, den der Sensor sendet. Alle Namen: Instanzeinstellungen, Reiter „Bluetooth“.',
+    },
+    bleNichts: {
+        en: 'No sensors found. Is the sensor close to the display? Some sensors send only every few minutes: search longer.',
+        de: 'Keine Sensoren gefunden. Liegt der Sensor in der Nähe des Displays? Manche senden nur alle paar Minuten: länger suchen.',
+    },
+    firmware: { en: 'Update firmware', de: 'Firmware aktualisieren' },
+    firmwareAnleitung: {
+        en: 'The firmware comes with the adapter from GitHub. The display checks the signature itself.',
+        de: 'Die Firmware kommt mit dem Adapter von GitHub. Die Signatur prüft das Display selbst; ein fremdes Abbild lehnt es ab.',
+    },
+    keineFirmware: {
+        en: 'This adapter version brings no firmware for this display. Update the adapter from GitHub.',
+        de: 'Diese Adapter-Version bringt keine Firmware für dieses Display mit. Den Adapter von GitHub aktualisieren.',
+    },
+    ausOrdner: { en: 'File from the folder firmware (tests)', de: 'Datei aus dem Ordner firmware (Tests)' },
+} satisfies Record<string, Text>;
+
+const MONITOR = `data:image/svg+xml;base64,${Buffer.from(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
+).toString('base64')}`;
+
+// Der Gerätemanager hat kein Kopiersymbol; grau, damit es im hellen und dunklen Admin sichtbar ist
+const KOPIEREN = `data:image/svg+xml;base64,${Buffer.from(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+).toString('base64')}`;
+
+// Wie die eingebauten Symbole des Gerätemanagers
+const FARBE = { gut: '#00ac00', schlecht: '#ff0000', wartet: '#ff9800' };
+
+const KEINE: InstanceRefreshResponse = { refresh: false };
+const GERAETE: DeviceRefreshResponse<string> = { refresh: 'devices' };
+const KEINE_AENDERUNG: DeviceRefreshResponse<string> = { refresh: 'none' };
+// Vorschau der Kachelseiten: der Admin fragt die Instanz bei jeder Änderung der Tabelle mit `vorschau` und zeigt das SVG
+const vorschauFeld = (raster: { spalten: number; zeilen: number }): ConfigItemAny => ({
+    type: 'imageSendTo',
+    command: 'vorschau',
+    jsonData:
+        '{"kacheln":${JSON.stringify(data.kacheln || [])},"seitentitel":${JSON.stringify(data.seitentitel || "")},' +
+        `"spalten":${raster.spalten},"zeilen":${raster.zeilen}}`,
+    alsoDependsOn: ['kacheln', 'seitentitel'],
+    height: 340,
+    xs: 12,
+});
+
+const panel = (items: Record<string, ConfigItemAny>): JsonFormSchema => ({ type: 'panel', items });
+const BLUETOOTH = `data:image/svg+xml;base64,${Buffer.from(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>',
+).toString('base64')}`;
+const SUCHDAUER = [30, 60, 120];
+const beschreibe = (g: DisplayDaten['geraet']): string => `${g.modell}, Firmware ${g.firmware}, ${g.breite}×${g.hoehe}`;
+
+/** Abläufe des Gerätemanagers, ohne ioBroker testbar. */
+export class Verwaltung {
+    private readonly warteMs: number;
+    private readonly taktMs: number;
+
+    public constructor(private readonly o: VerwaltungOptionen) {
+        this.warteMs = o.warteMs ?? GRENZEN.kopplungWartenMs;
+        this.taktMs = o.taktMs ?? 3000;
+    }
+
+    public async geraete(): Promise<DeviceInfo<string>[]> {
+        const b = this.o.betrieb();
+        if (!b) {
+            return [];
+        }
+        const liste: DeviceInfo<string>[] = [];
+        const mit = b.mitgeliefert ? await b.mitgeliefert() : [];
+        for (const id of await b.ablage.alle()) {
+            const stand = await b.ablage.stand(id);
+            if (stand.art === 'da') {
+                const g = stand.daten.geraet;
+                const neu = neuereFuer(mit, g.modell, g.firmware)?.abbild.version;
+                liste.push(this.eintrag(id, stand.daten, b.ablage.name ? await b.ablage.name(id) : id, neu));
+            }
+        }
+        for (const anfrage of b.codekopplung.wartende()) {
+            liste.push(this.wartend(anfrage));
+        }
+        return liste;
+    }
+
+    // Code vom Display eingeben; passt er, ist das Display gekoppelt
+    public mitCode(display: string, ctx: ActionContext): Promise<DeviceRefreshResponse<string>> {
+        return this.sicher(ctx, 'Koppeln mit Code', GERAETE, async b => {
+            const antwort = await ctx.showForm(
+                panel({
+                    anleitung: { type: 'staticText', text: T.codeAnleitung, xs: 12 },
+                    code: { type: 'text', label: T.code, maxLength: 7, xs: 12 },
+                }),
+                {
+                    title: { en: `Pair display "${display}"`, de: `Display „${display}“ koppeln` },
+                    data: { code: '' },
+                    buttons: ['cancel', { type: 'apply', label: T.mitCode }],
+                },
+            );
+            if (!antwort) {
+                return GERAETE;
+            }
+            const ergebnis = b.codekopplung.pruefe(display, typeof antwort.code === 'string' ? antwort.code : '');
+            if (ergebnis.art === 'fehlt') {
+                await ctx.showMessage(T.anfrageWeg);
+            } else if (ergebnis.art === 'falsch') {
+                await ctx.showMessage(ergebnis.uebrig > 0 ? T.codeFalsch : T.codeGesperrt);
+            } else if (!(await b.dienst.koppleMitCode(ergebnis.anfrage))) {
+                await ctx.showMessage(T.weg);
+            }
+            return GERAETE;
+        });
+    }
+
+    public ablehnen(display: string, ctx: ActionContext): Promise<DeviceRefreshResponse<string>> {
+        return this.sicher(ctx, 'Ablehnen', GERAETE, b => {
+            b.codekopplung.ablehnen(display);
+            return Promise.resolve(GERAETE);
+        });
+    }
+
+    public koppeln(ctx: ActionContext): Promise<InstanceRefreshResponse> {
+        return this.sicher(ctx, 'Display koppeln', KEINE, async b => {
+            const adressen = b.adressen();
+            if (adressen.length === 0) {
+                await ctx.showMessage(T.keineAdresse);
+                return KEINE;
+            }
+            const { geheimnis, gueltigBis } = b.kopplung.starte();
+            const schluessel = schluesselText({
+                adapterId: b.adapterId,
+                fingerabdruck: b.fingerabdruck,
+                geheimnis,
+                adressen,
+            });
+            const antwort = await ctx.showForm(
+                panel({
+                    anleitung: { type: 'staticText', text: T.anleitung, xs: 12 },
+                    schluessel: {
+                        type: 'text',
+                        label: T.schluessel,
+                        readOnly: true,
+                        copyToClipboard: true,
+                        minRows: 3,
+                        xs: 12,
+                    },
+                }),
+                {
+                    title: T.koppeln,
+                    data: { schluessel },
+                    buttons: ['cancel', { type: 'apply', label: T.weiter }],
+                    ignoreApplyDisabled: true,
+                },
+            );
+            if (!antwort || Date.now() > gueltigBis) {
+                b.kopplung.brichAb();
+                if (antwort) {
+                    await ctx.showMessage(T.abgelaufen);
+                }
+                return KEINE;
+            }
+            const fortschritt = await ctx.openProgress(T.warte, { indeterminate: true });
+            const anfrage = await b.kopplung.warte(this.warteMs).finally(() => fortschritt.close());
+            if (!anfrage) {
+                b.kopplung.brichAb();
+                await ctx.showMessage(T.abgelaufen);
+                return KEINE;
+            }
+            if (!(await ctx.showConfirmation(await this.koppelnFrage(b, anfrage)))) {
+                b.kopplung.ablehnen(anfrage);
+                return KEINE;
+            }
+            if (!(await b.dienst.kopplungAnnehmen(anfrage))) {
+                await ctx.showMessage(T.weg);
+                return KEINE;
+            }
+            return { refresh: true };
+        });
+    }
+
+    public entferne(id: string, ctx: ActionContext): Promise<DeviceRefreshResponse<string>> {
+        return this.sicher(ctx, 'Entfernen', GERAETE, async b => {
+            if ((await b.ablage.stand(id)).art === 'fehlt') {
+                await ctx.showMessage(T.displayWeg);
+                return GERAETE;
+            }
+            const wer = await this.benenne(b, id);
+            const frage = {
+                en: `Remove display "${wer}"? Its access and data points are deleted and an existing connection is closed. The display then shows "Not paired".`,
+                de: `Display „${wer}“ entfernen? Zugang und Datenpunkte werden gelöscht und eine bestehende Verbindung getrennt. Das Display zeigt danach „Nicht gekoppelt“.`,
+            };
+            if (await ctx.showConfirmation(frage)) {
+                await b.dienst.entferne(id);
+            }
+            return GERAETE;
+        });
+    }
+
+    private eintrag(id: string, daten: DisplayDaten, name: string, update?: string): DeviceInfo<string> {
+        return {
+            id,
+            identifier: id,
+            name,
+            icon: MONITOR,
+            model: update ? `${beschreibe(daten.geraet)} · Update ${update}` : beschreibe(daten.geraet),
+            indicators: [
+                {
+                    id: 'online',
+                    value: { stateId: `${this.o.namespace}.displays.${id}.online` },
+                    hideIfEmpty: false,
+                    levels: [
+                        { value: true, icon: 'fa-wifi', color: FARBE.gut, text: T.verbunden },
+                        { icon: 'fa-unlink', color: FARBE.schlecht, text: T.getrennt },
+                    ],
+                },
+            ],
+            actions: [
+                {
+                    id: 'einrichten',
+                    icon: 'settings',
+                    description: T.einrichten,
+                    handler: (geraet, ctx) => this.einrichten(geraet, ctx),
+                },
+                {
+                    id: 'umbenennen',
+                    icon: 'rename',
+                    description: T.umbenennen,
+                    handler: (geraet, ctx) => this.umbenennen(geraet, ctx),
+                },
+                {
+                    id: 'uebernehmen',
+                    icon: KOPIEREN,
+                    description: T.uebernehmen,
+                    handler: (geraet, ctx) => this.uebernehmen(geraet, ctx),
+                },
+                {
+                    id: 'neustart',
+                    icon: 'refresh',
+                    description: T.neustart,
+                    handler: (geraet, ctx) => this.neustart(geraet, ctx),
+                },
+                {
+                    id: 'bluetooth',
+                    icon: BLUETOOTH,
+                    description: T.bluetooth,
+                    handler: (geraet, ctx) => this.bluetooth(geraet, ctx),
+                },
+                {
+                    id: 'firmware',
+                    icon: 'update',
+                    description: T.firmware,
+                    handler: (geraet, ctx) => this.firmware(geraet, ctx),
+                },
+                {
+                    id: 'entfernen',
+                    icon: 'delete',
+                    description: T.entfernen,
+                    handler: (geraet, ctx) => this.entferne(geraet, ctx),
+                },
+            ],
+        };
+    }
+
+    // Startseite, Kachelseiten und Bildschirm; gespeichert in native.anzeige, der Verteiler schickt es sofort
+    public einrichten(id: string, ctx: ActionContext): Promise<DeviceRefreshResponse<string>> {
+        return this.sicher(ctx, 'Anzeige einrichten', KEINE_AENDERUNG, async b => {
+            const stand = await b.ablage.stand(id);
+            if (stand.art !== 'da' || !b.ablage.anzeige || !b.ablage.setzeAnzeige) {
+                await ctx.showMessage(T.displayWeg);
+                return GERAETE;
+            }
+            const alt = einstellungenAus(await b.ablage.anzeige(id));
+            const raster = stand.daten.geraet.raster ?? RASTER_VORGABE;
+            const quellstand = b.quellen?.();
+            const { schema, data } = formular(
+                alt,
+                quellstand?.katalog ?? [],
+                raster,
+                vorschauFeld(raster),
+                quellstand?.abfall?.tonnen ?? [],
+                [
+                    ...new Set(
+                        [...(b.feedNamen?.() ?? []), ...(quellstand?.ticker ?? []).map(m => m.quelle)].filter(Boolean),
+                    ),
+                ],
+            );
+            const wer = await this.benenne(b, id);
+            const neu = await ctx.showForm(schema, {
+                data,
+                title: { de: `Anzeige von ${wer} einrichten`, en: `Set up display ${wer}` },
+                maxWidth: 'xl',
+            });
+            if (!neu) {
+                return KEINE_AENDERUNG;
+            }
+            const e = ausFormular(neu, alt, b.verschluessele ?? (t => t));
+            await b.ablage.setzeAnzeige(id, einstellungenAus(e));
+            return KEINE_AENDERUNG;
+        });
+    }
+
+    public umbenennen(id: string, ctx: ActionContext): Promise<DeviceRefreshResponse<string>> {
+        return this.sicher(ctx, 'Umbenennen', KEINE_AENDERUNG, async b => {
+            if (!b.ablage.name || !b.ablage.setzeName || (await b.ablage.stand(id)).art !== 'da') {
+                await ctx.showMessage(T.displayWeg);
+                return KEINE_AENDERUNG;
+            }
+            const alt = await b.ablage.name(id);
+            const antwort = await ctx.showForm(
+                {
+                    type: 'panel',
+                    items: {
+                        name: {
+                            type: 'text',
+                            label: T.name,
+                            help: T.nameHilfe,
+                            maxLength: NAME_LAENGE,
+                            xs: 12,
+                        },
+                    },
+                },
+                {
+                    data: { name: alt === id ? '' : alt },
+                    title: { de: `${T.umbenennen.de}: ${id}`, en: `${T.umbenennen.en}: ${id}` },
+                },
+            );
+            if (!antwort) {
+                return KEINE_AENDERUNG;
+            }
+            const neu = nameAus(antwort.name, id);
+            if (neu === alt) {
+                return KEINE_AENDERUNG;
+            }
+            await b.ablage.setzeName(id, neu);
+            return GERAETE;
+        });
+    }
+
+    // Einstellungen eines anderen Displays übernehmen, etwa für mehrere Tab5 mit gleicher Aufgabe
+    public uebernehmen(id: string, ctx: ActionContext): Promise<DeviceRefreshResponse<string>> {
+        return this.sicher(ctx, 'Einstellungen übernehmen', KEINE_AENDERUNG, async b => {
+            if (!b.ablage.anzeige || !b.ablage.setzeAnzeige) {
+                return KEINE_AENDERUNG;
+            }
+            const andere = (await b.ablage.alle()).filter(x => x !== id);
+            if (andere.length === 0) {
+                await ctx.showMessage(T.keinAnderes);
+                return KEINE_AENDERUNG;
+            }
+            const antwort = await ctx.showForm(
+                {
+                    type: 'panel',
+                    items: {
+                        von: {
+                            type: 'select',
+                            label: T.vonDisplay,
+                            options: await Promise.all(
+                                andere.map(async a => {
+                                    const n = b.ablage.name ? await b.ablage.name(a) : a;
+                                    const text = n === a ? a : `${n} (${a})`;
+                                    return { label: { de: text, en: text }, value: a };
+                                }),
+                            ),
+                            xs: 12,
+                        },
+                    },
+                },
+                { data: { von: andere[0] }, title: T.uebernehmen },
+            );
+            const von = typeof antwort?.von === 'string' ? antwort.von : '';
+            if (!andere.includes(von)) {
+                return KEINE_AENDERUNG;
+            }
+            await b.ablage.setzeAnzeige(id, einstellungenAus(await b.ablage.anzeige(von)));
+            await ctx.showMessage({ de: `Einstellungen von ${von} übernommen.`, en: `Settings copied from ${von}.` });
+            return KEINE_AENDERUNG;
+        });
+    }
+
+    public neustart(id: string, ctx: ActionContext): Promise<DeviceRefreshResponse<string>> {
+        return this.sicher(ctx, 'Neu starten', KEINE_AENDERUNG, async b => {
+            const wer = await this.benenne(b, id);
+            if (
+                !b.verteiler ||
+                !(await ctx.showConfirmation({ de: `Display ${wer} neu starten?`, en: `Restart display ${wer}?` }))
+            ) {
+                return KEINE_AENDERUNG;
+            }
+            const r = await b.verteiler.befehl(id, { neustart: true });
+            if (!r.ok) {
+                await ctx.showMessage({
+                    de: `Nicht neu gestartet: ${r.text ?? ''}`,
+                    en: `Not restarted: ${r.text ?? ''}`,
+                });
+            }
+            return KEINE_AENDERUNG;
+        });
+    }
+
+    // Bluetooth-Sensoren in der Nähe suchen und zeigen, wie der Proxy sie liest (KONZEPT-DISPLAYS.md A8)
+    public bluetooth(id: string, ctx: ActionContext): Promise<DeviceRefreshResponse<string>> {
+        return this.sicher(ctx, 'Bluetooth', KEINE_AENDERUNG, async b => {
+            const wer = await this.benenne(b, id);
+            if (!b.verteiler) {
+                await ctx.showMessage(T.displayWeg);
+                return KEINE_AENDERUNG;
+            }
+            const wahl = await ctx.showForm(
+                panel({
+                    anleitung: { type: 'staticText', text: T.bleAnleitung, xs: 12 },
+                    sek: {
+                        type: 'select',
+                        label: T.bleDauer,
+                        options: SUCHDAUER.map(s => ({ label: { de: `${s} Sekunden`, en: `${s} seconds` }, value: s })),
+                        xs: 12,
+                    },
+                }),
+                {
+                    title: { de: `Bluetooth-Sensoren bei ${wer} suchen`, en: `Search Bluetooth sensors near ${wer}` },
+                    data: { sek: SUCHDAUER[0] },
+                    buttons: ['cancel', { type: 'apply', label: T.suchen }],
+                    ignoreApplyDisabled: true,
+                },
+            );
+            if (!wahl) {
+                return KEINE_AENDERUNG;
+            }
+            const sek = SUCHDAUER.includes(Number(wahl.sek)) ? Number(wahl.sek) : SUCHDAUER[0];
+            const titel = {
+                de: `Das Display sucht ${sek} Sekunden …`,
+                en: `The display searches for ${sek} seconds …`,
+            };
+            const fortschritt = await ctx.openProgress(titel, { indeterminate: false, value: 0 });
+            const start = Date.now();
+            let fertig = false;
+            const suche = b.verteiler.bleSuche(id, sek).finally(() => (fertig = true));
+            try {
+                while (!fertig) {
+                    await Promise.race([suche, new Promise(r => setTimeout(r, this.taktMs))]);
+                    if (!fertig) {
+                        const value = Math.min(100, Math.round((Date.now() - start) / 10 / sek));
+                        await fortschritt.update({ title: titel, indeterminate: false, value });
+                    }
+                }
+            } finally {
+                await fortschritt.close();
+            }
+            const r = await suche;
+            if (!r.ok || !r.geraete) {
+                await ctx.showMessage({ de: `Keine Suche: ${r.text ?? ''}`, en: `No search: ${r.text ?? ''}` });
+                return KEINE_AENDERUNG;
+            }
+            const funde = [...r.geraete].sort((a, c) => c.rssi - a.rssi);
+            const items: Record<string, ConfigItemAny> = {};
+            const data: Record<string, string> = {};
+            // Lesbare Sensoren bekommen gleich ein Namensfeld; bisherige eigene Namen stehen darin
+            const namen = new Map<number, string>();
+            if (funde.length === 0) {
+                items._leer = { type: 'staticText', text: T.bleNichts, xs: 12 };
+            }
+            for (const [i, f] of funde.entries()) {
+                const d = fundBeschreiben(f, this.o.namespace);
+                const bisher = b.ble ? await b.ble.name(f.mac) : undefined;
+                items[`_k${i}`] = { type: 'header', text: bisher?.name ?? d.titel, size: 5, xs: 12 };
+                items[`_z${i}`] = { type: 'staticText', text: d.zeile, xs: 12 };
+                items[`_h${i}`] = { type: 'staticText', text: d.hinweis, xs: 12 };
+                if (d.lesbar && b.ble) {
+                    namen.set(i, bisher?.eigen ?? '');
+                    data[`name${i}`] = bisher?.eigen ?? '';
+                    items[`name${i}`] = { type: 'text', label: T.bleName, maxLength: BLE_NAME_LAENGE, xs: 12, sm: 8 };
+                }
+            }
+            if (namen.size > 0) {
+                items._namen = { type: 'staticText', text: T.bleNamenHinweis, xs: 12, newLine: true };
+            }
+            const antwort = await ctx.showForm(panel(items), {
+                data,
+                title: {
+                    de: `Bluetooth bei ${wer}: ${funde.length} ${funde.length === 1 ? 'Sensor' : 'Sensoren'}`,
+                    en: `Bluetooth near ${wer}: ${funde.length} ${funde.length === 1 ? 'sensor' : 'sensors'}`,
+                },
+                buttons:
+                    namen.size > 0
+                        ? ['cancel', { type: 'apply', label: T.namenSpeichern }]
+                        : [{ type: 'apply', label: T.fertig }],
+                ignoreApplyDisabled: true,
+            });
+            if (!antwort || !b.ble || namen.size === 0) {
+                return KEINE_AENDERUNG;
+            }
+            for (const [i, alt] of namen) {
+                const neu = typeof antwort[`name${i}`] === 'string' ? (antwort[`name${i}`] as string).trim() : '';
+                if (neu !== alt) {
+                    await b.ble.setzeName(funde[i].mac, neu);
+                }
+            }
+            return KEINE_AENDERUNG;
+        });
+    }
+
+    // Abbild aus dem Dateispeicher wählen, prüfen und dem Display anbieten (KONZEPT-DISPLAYS.md 0.3)
+    public firmware(id: string, ctx: ActionContext): Promise<DeviceRefreshResponse<string>> {
+        return this.sicher(ctx, 'Firmware', KEINE_AENDERUNG, async b => {
+            const stand = await b.ablage.stand(id);
+            if (stand.art !== 'da' || !b.verteiler || !b.firmware || !b.lies) {
+                await ctx.showMessage(T.displayWeg);
+                return KEINE_AENDERUNG;
+            }
+            if (!b.dienst.verbunden(id)) {
+                await ctx.showMessage({ de: 'Das Display ist nicht verbunden.', en: 'The display is not connected.' });
+                return KEINE_AENDERUNG;
+            }
+            const wer = await this.benenne(b, id);
+            const mit = (b.mitgeliefert ? await b.mitgeliefert() : []).filter(
+                m => m.abbild.modell === stand.daten.geraet.modell,
+            );
+            const optionen = [
+                ...mit.map(m => {
+                    const text = `${m.abbild.version} (${m.datei})`;
+                    return { label: { de: `Mitgeliefert: ${text}`, en: `Included: ${text}` }, value: `mit:${m.datei}` };
+                }),
+                { label: T.ausOrdner, value: 'ordner' },
+            ];
+            const antwort = await ctx.showForm(
+                {
+                    type: 'panel',
+                    items: {
+                        _hinweis: {
+                            type: 'staticText',
+                            text: mit.length ? T.firmwareAnleitung : T.keineFirmware,
+                            xs: 12,
+                        },
+                        quelle: {
+                            type: 'select',
+                            label: { de: 'Firmware', en: 'Firmware' },
+                            options: optionen,
+                            xs: 12,
+                        },
+                        datei: {
+                            type: 'file',
+                            label: { de: 'Firmware-Abbild (.myz)', en: 'Firmware image (.myz)' },
+                            limitPath: `${this.o.namespace}/firmware`,
+                            filterFiles: ['myz'],
+                            allowUpload: true,
+                            allowCreateFolder: false,
+                            hidden: "data.quelle !== 'ordner'",
+                            xs: 12,
+                        },
+                        aelter: {
+                            type: 'checkbox',
+                            label: { de: 'Auch eine ältere Version zulassen', en: 'Allow an older version' },
+                            xs: 12,
+                        },
+                    },
+                },
+                {
+                    data: { quelle: optionen[0].value, datei: '', aelter: false },
+                    title: { de: `Firmware für ${wer}`, en: `Firmware for ${wer}` },
+                    // Die vorgewählte mitgelieferte Firmware gilt sonst nicht als Änderung, und OK bliebe gesperrt
+                    applyDisabledRule: "data.quelle === 'ordner' && !data.datei",
+                },
+            );
+            const quelle = typeof antwort?.quelle === 'string' ? antwort.quelle : '';
+            const gewaehlt = mit.find(m => `mit:${m.datei}` === quelle);
+            const datei = typeof antwort?.datei === 'string' ? antwort.datei : '';
+            if (!gewaehlt && (quelle !== 'ordner' || !datei)) {
+                return KEINE_AENDERUNG;
+            }
+            let daten: Buffer;
+            try {
+                daten = gewaehlt ? await gewaehlt.lies() : await b.lies(datei);
+            } catch {
+                await ctx.showMessage({ de: 'Datei nicht lesbar.', en: 'File not readable.' });
+                return KEINE_AENDERUNG;
+            }
+            let abbild;
+            try {
+                abbild = leseAbbild(daten);
+            } catch (e) {
+                await ctx.showMessage({ de: (e as Error).message, en: (e as Error).message });
+                return KEINE_AENDERUNG;
+            }
+            const g = stand.daten.geraet;
+            if (abbild.modell !== g.modell) {
+                await ctx.showMessage({
+                    de: `Das Abbild ist für ${abbild.modell}, das Display ist ein ${g.modell}.`,
+                    en: `The image is for ${abbild.modell}, the display is a ${g.modell}.`,
+                });
+                return KEINE_AENDERUNG;
+            }
+            if (vergleicheVersion(abbild.version, g.firmware) <= 0 && antwort?.aelter !== true) {
+                await ctx.showMessage({
+                    de: `Version ${abbild.version} ist nicht neuer als ${g.firmware}. Für eine ältere Version das Häkchen setzen.`,
+                    en: `Version ${abbild.version} is not newer than ${g.firmware}.`,
+                });
+                return KEINE_AENDERUNG;
+            }
+            const mb = (abbild.groesse / (1024 * 1024)).toFixed(1);
+            const frage = {
+                de: `Firmware für ${wer} aufspielen: ${g.firmware} → ${abbild.version} (${mb.replace('.', ',')} MB)? Das Display lädt sie, prüft die Signatur und startet neu. Meldet es sich danach nicht innerhalb von 3 Minuten beim Adapter, startet es wieder mit ${g.firmware}.`,
+                en: `Install firmware on ${wer}: ${g.firmware} → ${abbild.version} (${mb} MB)? The display downloads it, checks the signature and restarts. If it does not report back to the adapter within 3 minutes, it starts ${g.firmware} again.`,
+            };
+            if (!(await ctx.showConfirmation(frage))) {
+                return KEINE_AENDERUNG;
+            }
+            const angebot = b.firmware.biete(id, daten);
+            const r = await b.verteiler.befehl(id, { update: angebot });
+            await ctx.showMessage(
+                r.ok
+                    ? {
+                          de: 'Das Display lädt die Firmware. Fortschritt unter update.stand.',
+                          en: 'The display is loading the firmware.',
+                      }
+                    : { de: `Abgelehnt: ${r.text ?? ''}`, en: `Refused: ${r.text ?? ''}` },
+            );
+            if (!r.ok) {
+                b.firmware.abbrechen(id);
+            }
+            return KEINE_AENDERUNG;
+        });
+    }
+
+    // Eigene ID, damit ein schon gekoppeltes Display, das neu gekoppelt werden will, nicht mit sich selbst kollidiert
+    private wartend(anfrage: Codeanfrage): DeviceInfo<string> {
+        const { display, geraet } = anfrage.nachricht;
+        return {
+            id: `neu:${display}`,
+            identifier: display,
+            name: display,
+            icon: MONITOR,
+            model: `${beschreibe(geraet)} · ${anfrage.verbindung.herkunft.adresse}`,
+            indicators: [
+                {
+                    id: 'kopplung',
+                    value: 'wartet',
+                    hideIfEmpty: false,
+                    levels: [{ value: 'wartet', icon: 'fa-link', color: FARBE.wartet, text: T.wartet }],
+                },
+            ],
+            actions: [
+                {
+                    id: 'koppeln',
+                    icon: 'pairDevice',
+                    description: T.mitCode,
+                    handler: (_, ctx) => this.mitCode(display, ctx),
+                },
+                {
+                    id: 'ablehnen',
+                    icon: 'delete',
+                    description: T.ablehnen,
+                    handler: (_, ctx) => this.ablehnen(display, ctx),
+                },
+            ],
+        };
+    }
+
+    // Mit Adresse und Gerät: Hat jemand anderes den Schlüssel abgegriffen, fällt es hier auf, nicht erst danach. Die ID
+    // steht auch auf dem Display.
+    private async koppelnFrage(b: Betrieb, anfrage: Kopplungsanfrage): Promise<Text> {
+        const { display, geraet } = anfrage.nachricht;
+        const von = `${anfrage.verbindung.herkunft.adresse}, ${beschreibe(geraet)}`;
+        const ersetzt = (await b.ablage.stand(display)).art !== 'fehlt';
+        return ersetzt
+            ? {
+                  en: `Pair display "${display}" (${von})? It is already paired: the previous pairing is replaced. If it was not just set up again, cancel.`,
+                  de: `Display „${display}“ (${von}) koppeln? Es ist schon gekoppelt: Die bisherige Kopplung wird ersetzt. Wurde es nicht gerade neu eingerichtet, abbrechen.`,
+              }
+            : {
+                  en: `Pair display "${display}" (${von})? Compare the ID with the one shown on the display.`,
+                  de: `Display „${display}“ (${von}) koppeln? Die ID mit der auf dem Display vergleichen.`,
+              };
+    }
+
+    // Ein Fehler darf den Dialog im Admin nicht offen hängen lassen: dm-utils schickt dann kein Ergebnis.
+    // In Abfragen: „Wohnzimmer (tab5-e2d601)“, ohne eigenen Namen nur die Kennung
+    private async benenne(b: Betrieb, id: string): Promise<string> {
+        const name = b.ablage.name ? await b.ablage.name(id) : id;
+        return name === id ? id : `${name} (${id})`;
+    }
+
+    private async sicher<E>(
+        ctx: ActionContext,
+        was: string,
+        sonst: E,
+        schritt: (b: Betrieb) => Promise<E>,
+    ): Promise<E> {
+        const b = this.o.betrieb();
+        try {
+            if (!b) {
+                await ctx.showMessage(T.laeuftNicht);
+                return sonst;
+            }
+            return await schritt(b);
+        } catch (fehler) {
+            this.o.log.error(`Gerätemanager, ${was}: ${(fehler as Error).message}`);
+            try {
+                await ctx.showMessage(T.fehler);
+            } catch {
+                // kein Dialog mehr möglich, das Ergebnis schließt ihn
+            }
+            return sonst;
+        }
+    }
+}
+
+/** Anbindung an dm-utils */
+export class Geraete extends DeviceManagement<AdapterInstance> {
+    private gebunden?: ioBroker.Logger;
+
+    public constructor(
+        adapter: AdapterInstance,
+        private readonly verwaltung: Verwaltung,
+    ) {
+        super(adapter);
+    }
+
+    protected override getInstanceInfo(): InstanceDetails {
+        return {
+            apiVersion: 'v3',
+            actions: [{ id: 'koppeln', icon: 'add', title: T.koppeln, handler: ctx => this.verwaltung.koppeln(ctx) }],
+        };
+    }
+
+    // dm-utils hängt this.log.error ungebunden an .catch: Ohne gebundene Funktionen wird jeder Fehler dort zur
+    // unbehandelten Ablehnung, und js-controller beendet den Adapter.
+    protected override get log(): ioBroker.Logger {
+        if (!this.gebunden) {
+            const log = this.adapter.log;
+            const gebunden = Object.create(log) as ioBroker.Logger;
+            for (const stufe of ['silly', 'debug', 'info', 'warn', 'error'] as const) {
+                gebunden[stufe] = log[stufe].bind(log);
+            }
+            this.gebunden = gebunden;
+        }
+        return this.gebunden;
+    }
+
+    protected override async loadDevices(context: DeviceLoadContext<string>): Promise<void> {
+        const geraete = await this.verwaltung.geraete();
+        context.setTotalDevices(geraete.length);
+        geraete.forEach(g => context.addDevice(g));
+    }
+}

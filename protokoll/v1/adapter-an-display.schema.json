@@ -1,0 +1,495 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://myzel.local/protokoll/display/v1/adapter-an-display.schema.json",
+    "title": "Nachrichten vom Adapter an das Display, Protokoll Version 1",
+    "oneOf": [
+        {
+            "$ref": "#/$defs/willkommen"
+        },
+        {
+            "$ref": "#/$defs/gekoppelt"
+        },
+        {
+            "$ref": "#/$defs/fehler"
+        },
+        {
+            "$ref": "#/$defs/kopplung"
+        },
+        {
+            "$ref": "#/$defs/stand"
+        },
+        {
+            "$ref": "#/$defs/aenderung"
+        },
+        {
+            "$ref": "#/$defs/befehl"
+        },
+        {
+            "$ref": "#/$defs/quittung"
+        },
+        {
+            "$ref": "#/$defs/teil"
+        }
+    ],
+    "$defs": {
+        "willkommen": {
+            "description": "Antwort auf hallo und nach gekoppelt; danach gilt die Anmeldung",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "v", "adapter", "zeit", "zeitzone"],
+            "properties": {
+                "t": {
+                    "const": "willkommen"
+                },
+                "v": {
+                    "$ref": "gemeinsam.schema.json#/$defs/version"
+                },
+                "adapter": {
+                    "$ref": "gemeinsam.schema.json#/$defs/adapterId"
+                },
+                "zeit": {
+                    "$ref": "gemeinsam.schema.json#/$defs/zeit"
+                },
+                "zeitzone": {
+                    "description": "Zeitzone des Adapters nach IANA, etwa Europe/Berlin",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_+/-]{1,64}$"
+                }
+            }
+        },
+        "gekoppelt": {
+            "description": "Antwort auf koppeln nach Bestätigung im Admin; danach folgt willkommen in derselben Verbindung",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "display", "zugang"],
+            "properties": {
+                "t": {
+                    "const": "gekoppelt"
+                },
+                "display": {
+                    "$ref": "gemeinsam.schema.json#/$defs/displayId"
+                },
+                "zugang": {
+                    "$ref": "gemeinsam.schema.json#/$defs/zugang"
+                }
+            }
+        },
+        "fehler": {
+            "description": "Bei zugang, version, abgelehnt und abgelaufen trennt der Adapter danach die Verbindung",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "code"],
+            "properties": {
+                "t": {
+                    "const": "fehler"
+                },
+                "code": {
+                    "$ref": "gemeinsam.schema.json#/$defs/fehlercode"
+                },
+                "text": {
+                    "type": "string",
+                    "maxLength": 300
+                },
+                "n": {
+                    "$ref": "gemeinsam.schema.json#/$defs/nummer"
+                },
+                "unterstuetzt": {
+                    "description": "Nur bei code version: unterstützte Protokollversionen",
+                    "type": "array",
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1
+                    }
+                }
+            }
+        },
+        "kopplung": {
+            "description": "Antwort auf anfrage: Zufallszahl des Adapters. Der Code ergibt sich aus Fingerabdruck des Adapters, beiden Zufallszahlen und der Display-ID (KONZEPT-DISPLAYS.md, Abschnitt 6).",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "adapter", "n"],
+            "properties": {
+                "t": {
+                    "const": "kopplung"
+                },
+                "adapter": {
+                    "$ref": "gemeinsam.schema.json#/$defs/adapterId"
+                },
+                "n": {
+                    "$ref": "gemeinsam.schema.json#/$defs/zufall"
+                }
+            }
+        },
+        "stand": {
+            "description": "Aufbau und Einstellungen des Displays; ersetzt alles Bisherige. Die Inhalte folgen als aenderung.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "start", "ticker", "seiten", "anzeige"],
+            "properties": {
+                "t": {
+                    "const": "stand"
+                },
+                "start": {
+                    "description": "Feste Plätze der Startseite in Reihenfolge der Firmware; null = leer",
+                    "type": "array",
+                    "maxItems": 12,
+                    "items": {
+                        "anyOf": [
+                            {
+                                "$ref": "gemeinsam.schema.json#/$defs/inhaltId"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "ticker": {
+                    "anyOf": [
+                        {
+                            "$ref": "gemeinsam.schema.json#/$defs/inhaltId"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "seiten": {
+                    "type": "array",
+                    "maxItems": 8,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["titel", "kacheln"],
+                        "properties": {
+                            "titel": {
+                                "type": "string",
+                                "maxLength": 40
+                            },
+                            "kacheln": {
+                                "type": "array",
+                                "maxItems": 48,
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": ["x", "y", "b", "h", "inhalt"],
+                                    "properties": {
+                                        "x": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 11
+                                        },
+                                        "y": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 15
+                                        },
+                                        "b": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 12
+                                        },
+                                        "h": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 16
+                                        },
+                                        "inhalt": {
+                                            "$ref": "gemeinsam.schema.json#/$defs/inhaltId"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "anzeige": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["helligkeit", "akkuDimmen", "akkuHelligkeit", "zeitplan", "wachSek"],
+                    "properties": {
+                        "helligkeit": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        "akkuDimmen": {
+                            "type": "boolean"
+                        },
+                        "akkuHelligkeit": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        "zeitplan": {
+                            "anyOf": [
+                                {
+                                    "description": "Je Tag von Montag bis Sonntag 48 Bit als 12 Hexziffern; Bit h = halbe Stunde ab h·30 min",
+                                    "type": "array",
+                                    "minItems": 7,
+                                    "maxItems": 7,
+                                    "items": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{12}$"
+                                    }
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        },
+                        "wachSek": {
+                            "type": "integer",
+                            "minimum": 5,
+                            "maximum": 3600
+                        },
+                        "startNachSek": {
+                            "description": "Weitere Seiten: so viele Sekunden ohne Berührung, dann zurück zur Startseite; 0 = nie, fehlt = nie",
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 3600
+                        },
+                        "sensoren": {
+                            "description": "Sensoren des Displays; fehlt ein Feld, ist es aus (bewegungWeckt: an)",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "bewegungWeckt": {
+                                    "type": "boolean"
+                                },
+                                "kamera": {
+                                    "type": "boolean"
+                                },
+                                "anwesenheitWeckt": {
+                                    "type": "boolean"
+                                },
+                                "autoHelligkeit": {
+                                    "type": "boolean"
+                                },
+                                "geraeusch": {
+                                    "type": "boolean"
+                                },
+                                "ble": {
+                                    "type": "boolean"
+                                }
+                            }
+                        },
+                        "kamera": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["an"],
+                            "properties": {
+                                "an": {
+                                    "type": "boolean"
+                                },
+                                "benutzer": {
+                                    "type": "string",
+                                    "maxLength": 40
+                                },
+                                "passwort": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                },
+                                "drehung": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 3
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "aenderung": {
+            "description": "Neue Fassung einzelner Inhalte; null = entfällt",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "inhalte"],
+            "properties": {
+                "t": {
+                    "const": "aenderung"
+                },
+                "inhalte": {
+                    "type": "object",
+                    "maxProperties": 64,
+                    "propertyNames": {
+                        "$ref": "gemeinsam.schema.json#/$defs/inhaltId"
+                    },
+                    "additionalProperties": {
+                        "anyOf": [
+                            {
+                                "$ref": "gemeinsam.schema.json#/$defs/inhalt"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "befehl": {
+            "description": "Anzeige steuern; mit n antwortet das Display mit quittung",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t"],
+            "properties": {
+                "t": {
+                    "const": "befehl"
+                },
+                "n": {
+                    "$ref": "gemeinsam.schema.json#/$defs/nummer"
+                },
+                "helligkeit": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                },
+                "an": {
+                    "type": "boolean"
+                },
+                "seite": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                },
+                "meldung": {
+                    "anyOf": [
+                        {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["titel", "text"],
+                            "properties": {
+                                "titel": {
+                                    "type": "string",
+                                    "maxLength": 60
+                                },
+                                "text": {
+                                    "type": "string",
+                                    "maxLength": 500
+                                },
+                                "dauer": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 86400
+                                }
+                            }
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "neustart": {
+                    "const": true
+                },
+                "wecken": {
+                    "description": "Bildschirm für wachSek an wie nach Antippen",
+                    "const": true
+                },
+                "bleSuche": {
+                    "description": "Bluetooth-Sensoren so viele Sekunden suchen; das Ergebnis kommt als bleSuche",
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 120
+                },
+                "radio": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [],
+                    "properties": {
+                        "sender": {
+                            "type": "integer",
+                            "minimum": -1,
+                            "maximum": 9
+                        },
+                        "lautstaerke": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                        }
+                    }
+                },
+                "durchsage": {
+                    "description": "Audiodatei (MP3) einmal abspielen; ein laufendes Radio pausiert und läuft danach weiter",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["url"],
+                    "properties": {
+                        "url": {
+                            "type": "string",
+                            "maxLength": 300,
+                            "pattern": "^https?://"
+                        },
+                        "lautstaerke": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                        }
+                    }
+                },
+                "update": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["version", "groesse", "sha256"],
+                    "properties": {
+                        "version": {
+                            "type": "string",
+                            "pattern": "^[0-9A-Za-z.+-]{1,20}$"
+                        },
+                        "groesse": {
+                            "type": "integer",
+                            "minimum": 1024,
+                            "maximum": 16777216
+                        },
+                        "sha256": {
+                            "$ref": "gemeinsam.schema.json#/$defs/sha256"
+                        }
+                    }
+                }
+            }
+        },
+        "quittung": {
+            "description": "Ergebnis eines Ereignisses",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "n", "ok"],
+            "properties": {
+                "t": {
+                    "const": "quittung"
+                },
+                "n": {
+                    "$ref": "gemeinsam.schema.json#/$defs/nummer"
+                },
+                "ok": {
+                    "type": "boolean"
+                },
+                "text": {
+                    "type": "string",
+                    "maxLength": 120
+                }
+            }
+        },
+        "teil": {
+            "description": "Ausschnitt des Firmware-Abbilds ab Byte ab, Base64url",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "ab", "daten"],
+            "properties": {
+                "t": {
+                    "const": "teil"
+                },
+                "ab": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "daten": {
+                    "type": "string",
+                    "maxLength": 43000,
+                    "pattern": "^[A-Za-z0-9_-]*$"
+                }
+            }
+        }
+    }
+}

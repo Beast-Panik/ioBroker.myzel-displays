@@ -1,0 +1,806 @@
+import type { Protokoll } from '../basis/grenzen';
+import { type Abfalltonne, datumKurz, naechsterTermin } from '../quellen/abfall';
+import type { Geraet } from '../displays/anmeldetypen';
+import { type DisplayEinstellungen, type Quelle, RASTER_VORGABE, datenpunkteVon, wochenplan } from './einstellungen';
+import {
+    type Datenpunktinfo,
+    alsJaNein,
+    aufProzent,
+    ausProzent,
+    farbeAus,
+    farbeZu,
+    formatiere,
+    weissAus,
+    weissZu,
+} from './format';
+import type {
+    Abfall,
+    Befehl,
+    DisplayMesswerte,
+    Ereignis,
+    Inhalt,
+    Meldung,
+    Sender,
+    Stand,
+    Tafel,
+    BleFund,
+    BleGeraet,
+    VomDisplay,
+    Wetter,
+} from './typen';
+
+// Baut aus den Einstellungen eines Displays Aufbau und Inhalte und hält sie aktuell: bei geänderten Datenpunkten,
+// neuen Abrufergebnissen und geänderten Einstellungen. Gesendet wird nur, was sich geändert hat.
+
+export interface Zustand {
+    val: unknown;
+    ts: number;
+}
+
+// Zugriff auf ioBroker; in Tests im Speicher
+export interface Datenquelle {
+    lies(dp: string): Promise<Zustand | undefined>;
+    info(dp: string): Promise<Datenpunktinfo | undefined>;
+    abonniere(dps: string[]): Promise<void>;
+    kuendige(dps: string[]): Promise<void>;
+    schreibe(dp: string, wert: boolean | number | string): Promise<void>;
+}
+
+// Ergebnisse der Abrufe (quellen/), vom Adapter gesammelt
+export interface Quellstand {
+    ort?: { name: string; lat: number; lon: number };
+    wetter?: Wetter;
+    wetterFehler?: string;
+    livehub: boolean;
+    katalog: { id: string; name: string; halt: string }[];
+    tafeln: Map<string, Tafel | { fehler: string }>;
+    ticker: Meldung[];
+    tickerFehler?: string;
+    sender: Sender[];
+    // Abfallkalender: Tonnen mit ihren Terminen und das Datum, für das die Tage gerechnet werden
+    abfall?: { heute: string; tonnen: Abfalltonne[] };
+    abfallFehler?: string;
+}
+
+export interface Ziel {
+    sende(nachricht: object): void;
+    max: number;
+    geraet: Geraet;
+}
+
+export interface VerteilerOptionen {
+    daten: Datenquelle;
+    log: Protokoll;
+    quellen: () => Quellstand;
+    einstellungen: (id: string) => Promise<DisplayEinstellungen>;
+    entschluessele: (text: string) => string;
+    // Messwerte und Zustand des Displays (ablage)
+    messwerte: (id: string, werte: DisplayMesswerte) => void;
+    // Firmware-Update: hole, update
+    update?: (id: string, nachricht: VomDisplay, ziel: Ziel) => void;
+    // Ereignisse für Skripte (displays.<id>.ereignisse)
+    ereignis?: (id: string, inhalt: string, setze: Ereignis['setze']) => void;
+    ble?: (id: string, geraete: BleGeraet[]) => void;
+    verzoegerungMs?: number;
+}
+
+interface Display {
+    ziel: Ziel;
+    e: DisplayEinstellungen;
+    // Inhalts-ID zu Quelle
+    quellen: Map<string, Quelle>;
+    gesendet: Map<string, string>;
+    offen: Set<string>;
+    timer?: NodeJS.Timeout;
+    befehle: Map<number, (ok: boolean, text?: string) => void>;
+    nummer: number;
+}
+
+const TITEL: Record<string, string> = {
+    messwerte: 'Smart Home',
+    text: 'Text',
+    schalter: 'Schalter',
+    licht: 'Licht',
+    thermostat: 'Heizung',
+    rollladen: 'Rollladen',
+    nachrichten: 'Nachrichten',
+    abfall: 'Abfall',
+};
+
+const zahlAus = (val: unknown): number | null => {
+    const v = typeof val === 'number' ? val : typeof val === 'string' && val.trim() ? Number(val) : NaN;
+    return Number.isFinite(v) ? v : null;
+};
+
+export class Verteiler {
+    private readonly displays = new Map<string, Display>();
+    // laufende Bluetooth-Suchen je Display: Abschluss und Frist
+    private readonly suchen = new Map<string, { fertig: (f?: BleFund[]) => void; frist: NodeJS.Timeout }>();
+    private readonly zustaende = new Map<string, Zustand | undefined>();
+    private readonly infos = new Map<string, Datenpunktinfo | undefined>();
+    private abonniert = new Set<string>();
+
+    public constructor(private readonly o: VerteilerOptionen) {}
+
+    public verbunden(): string[] {
+        return [...this.displays.keys()];
+    }
+
+    public async angemeldet(id: string, ziel: Ziel): Promise<void> {
+        const alt = this.displays.get(id);
+        if (alt?.timer) {
+            clearTimeout(alt.timer);
+        }
+        const d: Display = {
+            ziel,
+            e: await this.o.einstellungen(id),
+            quellen: new Map(),
+            gesendet: new Map(),
+            offen: new Set(),
+            befehle: new Map(),
+            nummer: 0,
+        };
+        this.displays.set(id, d);
+        await this.aufbau(id, d);
+    }
+
+    public getrennt(id: string, ziel: Ziel): void {
+        const d = this.displays.get(id);
+        if (d?.ziel !== ziel) {
+            return;
+        }
+        if (d.timer) {
+            clearTimeout(d.timer);
+        }
+        for (const fertig of d.befehle.values()) {
+            fertig(false, 'Display getrennt');
+        }
+        this.displays.delete(id);
+        void this.abosAbgleichen();
+    }
+
+    public async einstellungenGeaendert(id: string): Promise<void> {
+        const d = this.displays.get(id);
+        if (!d) {
+            return;
+        }
+        const neu = await this.o.einstellungen(id);
+        if (JSON.stringify(neu) === JSON.stringify(d.e)) {
+            return;
+        }
+        d.e = neu;
+        d.gesendet.clear();
+        await this.aufbau(id, d);
+    }
+
+    // Neue Abrufergebnisse: alle Inhalte dieser Art neu rechnen
+    public quelleGeaendert(art: 'wetter' | 'tafel' | 'ticker' | 'abfall'): void {
+        for (const [id, d] of this.displays) {
+            if (art === 'ticker' && d.e.ticker) {
+                this.vormerken(id, d, 'ticker');
+            }
+            for (const [inhalt, q] of d.quellen) {
+                if (q.art === art || (art === 'ticker' && q.art === 'nachrichten')) {
+                    this.vormerken(id, d, inhalt);
+                }
+            }
+        }
+    }
+
+    public zustandGeaendert(dp: string, zustand: Zustand | undefined): void {
+        // Bewegungsmelder: weckt den Bildschirm
+        for (const [id, d] of this.displays) {
+            if (d.e.anzeige.zeitplan && d.e.anzeige.weckDp === dp && alsJaNein(zustand?.val) === true) {
+                void this.befehl(id, { wecken: true });
+            }
+        }
+        if (!this.zustaende.has(dp)) {
+            return;
+        }
+        this.zustaende.set(dp, zustand);
+        for (const [id, d] of this.displays) {
+            for (const [inhalt, q] of d.quellen) {
+                if (datenpunkteVon(q).includes(dp)) {
+                    this.vormerken(id, d, inhalt);
+                }
+            }
+        }
+    }
+
+    // Objekt eines Datenpunkts geändert (Einheit, Name, Schreibrecht)
+    public objektGeaendert(dp: string): void {
+        if (this.infos.delete(dp)) {
+            this.zustandGeaendert(dp, this.zustaende.get(dp));
+        }
+    }
+
+    // Gerät umbenannt (Bluetooth-Sensor): alle seine Datenpunkte neu beschreiben, praefix etwa „myzel-displays.0.ble.<mac>.“
+    public geraetGeaendert(praefix: string): void {
+        for (const dp of [...this.infos.keys()]) {
+            if (dp.startsWith(praefix)) {
+                this.objektGeaendert(dp);
+            }
+        }
+    }
+
+    public tafelnInBenutzung(): string[] {
+        const q = this.o.quellen();
+        const ids = new Set<string>();
+        for (const d of this.displays.values()) {
+            for (const quelle of d.quellen.values()) {
+                if (quelle.art === 'tafel') {
+                    const id = this.tafelId(quelle.tafel, q);
+                    if (id) {
+                        ids.add(id);
+                    }
+                }
+            }
+        }
+        return [...ids];
+    }
+
+    // Befehl an ein verbundenes Display; mit Rückmeldung, sobald es quittiert (höchstens 10 s)
+    public befehl(id: string, b: Omit<Befehl, 't' | 'n'>): Promise<{ ok: boolean; text?: string }> {
+        const d = this.displays.get(id);
+        if (!d) {
+            return Promise.resolve({ ok: false, text: 'Display nicht verbunden' });
+        }
+        const n = ++d.nummer;
+        return new Promise(resolve => {
+            const frist = setTimeout(() => {
+                d.befehle.delete(n);
+                resolve({ ok: false, text: 'keine Antwort' });
+            }, 10_000);
+            d.befehle.set(n, (ok, text) => {
+                clearTimeout(frist);
+                d.befehle.delete(n);
+                resolve({ ok, text });
+            });
+            d.ziel.sende({ t: 'befehl', n, ...b });
+        });
+    }
+
+    // Bluetooth-Sensoren in der Nähe des Displays suchen (Display-Manager); nur mit eingeschaltetem Proxy
+    public async bleSuche(id: string, sek: number): Promise<{ ok: boolean; text?: string; geraete?: BleFund[] }> {
+        const d = this.displays.get(id);
+        if (!d) {
+            return { ok: false, text: 'Display nicht verbunden' };
+        }
+        if (!d.e.anzeige.ble) {
+            return { ok: false, text: 'Bluetooth-Proxy ist aus' };
+        }
+        if (this.suchen.has(id)) {
+            return { ok: false, text: 'Suche läuft schon' };
+        }
+        const ergebnis = new Promise<BleFund[] | undefined>(fertig => {
+            const frist = setTimeout(() => fertig(undefined), (sek + 20) * 1000);
+            this.suchen.set(id, { fertig, frist });
+        });
+        try {
+            const r = await this.befehl(id, { bleSuche: sek });
+            if (!r.ok) {
+                return { ok: false, text: r.text };
+            }
+            const geraete = await ergebnis;
+            return geraete
+                ? { ok: true, geraete }
+                : { ok: false, text: 'keine Antwort (die Suche braucht Tab5-Firmware 0.10.13 oder neuer)' };
+        } finally {
+            clearTimeout(this.suchen.get(id)?.frist);
+            this.suchen.delete(id);
+        }
+    }
+
+    public nachricht(id: string, n: VomDisplay): void {
+        const d = this.displays.get(id);
+        if (!d) {
+            return;
+        }
+        switch (n.t) {
+            case 'ereignis':
+                void this.ereignis(id, d, n);
+                break;
+            case 'messwerte':
+                this.o.messwerte(id, n.werte);
+                break;
+            case 'quittung':
+                d.befehle.get(n.n)?.(n.ok, n.text);
+                break;
+            case 'hole':
+            case 'update':
+                this.o.update?.(id, n, d.ziel);
+                break;
+            case 'ble':
+                if (d.e.anzeige.ble) {
+                    this.o.ble?.(id, n.geraete);
+                }
+                break;
+            case 'bleSuche':
+                this.suchen.get(id)?.fertig(n.geraete);
+                break;
+        }
+    }
+
+    public beende(): void {
+        for (const d of this.displays.values()) {
+            if (d.timer) {
+                clearTimeout(d.timer);
+            }
+        }
+        this.displays.clear();
+        for (const s of this.suchen.values()) {
+            clearTimeout(s.frist);
+            s.fertig(undefined);
+        }
+        this.suchen.clear();
+    }
+
+    private async aufbau(id: string, d: Display): Promise<void> {
+        const e = d.e;
+        const raster = d.ziel.geraet.raster ?? RASTER_VORGABE;
+        d.quellen.clear();
+        const start = e.start.map((q, i) => {
+            if (q.art === 'leer') {
+                return null;
+            }
+            d.quellen.set(`p${i}`, q);
+            return `p${i}`;
+        });
+        const seiten: Stand['seiten'] = [];
+        e.kacheln.forEach((k, i) => {
+            if (k.quelle.art === 'leer' || k.x > raster.spalten || k.y > raster.zeilen) {
+                return;
+            }
+            while (seiten.length < k.seite) {
+                seiten.push({ titel: e.seitentitel[seiten.length] || `Seite ${seiten.length + 2}`, kacheln: [] });
+            }
+            d.quellen.set(`k${i}`, k.quelle);
+            seiten[k.seite - 1].kacheln.push({
+                x: k.x - 1,
+                y: k.y - 1,
+                b: Math.min(k.b, raster.spalten - k.x + 1),
+                h: Math.min(k.h, raster.zeilen - k.y + 1),
+                inhalt: `k${i}`,
+            });
+        });
+        const a = e.anzeige;
+        const stand: Stand = {
+            t: 'stand',
+            start,
+            ticker: e.ticker ? 'ticker' : null,
+            seiten: seiten.filter(s => s.kacheln.length > 0),
+            anzeige: {
+                helligkeit: a.helligkeit,
+                akkuDimmen: a.akkuDimmen,
+                akkuHelligkeit: a.akkuHelligkeit,
+                zeitplan: wochenplan(a),
+                wachSek: a.wachSek,
+                startNachSek: a.startNachSek,
+                kamera: a.kameraAn
+                    ? {
+                          an: true,
+                          benutzer: a.kameraBenutzer,
+                          passwort: a.kameraPasswort ? this.o.entschluessele(a.kameraPasswort) : '',
+                          drehung: a.kameraDrehung,
+                      }
+                    : { an: false },
+                sensoren: {
+                    bewegungWeckt: a.bewegungWeckt,
+                    kamera: a.kameraSensor,
+                    anwesenheitWeckt: a.kameraSensor && a.anwesenheitWeckt,
+                    autoHelligkeit: a.kameraSensor && a.autoHelligkeit,
+                    geraeusch: a.geraeusch,
+                    ble: a.ble,
+                },
+            },
+        };
+        d.ziel.sende(stand);
+        await this.abosAbgleichen();
+        d.offen = new Set([...d.quellen.keys(), ...(e.ticker ? ['ticker'] : [])]);
+        await this.senden(id, d);
+    }
+
+    private vormerken(id: string, d: Display, inhalt: string): void {
+        d.offen.add(inhalt);
+        if (!d.timer) {
+            d.timer = setTimeout(() => {
+                d.timer = undefined;
+                void this.senden(id, d);
+            }, this.o.verzoegerungMs ?? 200);
+        }
+    }
+
+    private async senden(id: string, d: Display): Promise<void> {
+        const offen = [...d.offen];
+        d.offen.clear();
+        let paket: Record<string, Inhalt | null> = {};
+        let groesse = 0;
+        const grenze = d.ziel.max - 512;
+        const raus = (): void => {
+            if (Object.keys(paket).length > 0 && this.displays.get(id) === d) {
+                d.ziel.sende({ t: 'aenderung', inhalte: paket });
+            }
+            paket = {};
+            groesse = 0;
+        };
+        for (const inhaltId of offen) {
+            const q = d.quellen.get(inhaltId);
+            const inhalt = inhaltId === 'ticker' ? this.ticker() : q ? await this.rechne(q) : null;
+            const text = JSON.stringify(inhalt);
+            if (d.gesendet.get(inhaltId) === text) {
+                continue;
+            }
+            const laenge = Buffer.byteLength(text) + inhaltId.length + 8;
+            if (laenge > grenze) {
+                this.o.log.warn(
+                    `Display ${id}: Inhalt ${inhaltId} ist zu groß (${laenge} Byte) und wird nicht gesendet`,
+                );
+                continue;
+            }
+            if (groesse + laenge > grenze) {
+                raus();
+            }
+            d.gesendet.set(inhaltId, text);
+            paket[inhaltId] = inhalt;
+            groesse += laenge;
+        }
+        raus();
+    }
+
+    private ticker(): Inhalt {
+        const q = this.o.quellen();
+        return q.tickerFehler && q.ticker.length === 0
+            ? { art: 'ticker', meldungen: [], fehler: q.tickerFehler }
+            : { art: 'ticker', meldungen: q.ticker.slice(0, 30) };
+    }
+
+    private tafelId(tafel: string, q: Quellstand): string | undefined {
+        const nr = /^#(\d+)$/.exec(tafel);
+        return nr ? q.katalog[Number(nr[1]) - 1]?.id : tafel || undefined;
+    }
+
+    private async zustand(dp: string): Promise<Zustand | undefined> {
+        if (!dp) {
+            return undefined;
+        }
+        if (!this.zustaende.has(dp)) {
+            this.zustaende.set(dp, await this.o.daten.lies(dp).catch(() => undefined));
+        }
+        return this.zustaende.get(dp);
+    }
+
+    private async info(dp: string): Promise<Datenpunktinfo | undefined> {
+        if (!dp) {
+            return undefined;
+        }
+        if (!this.infos.has(dp)) {
+            this.infos.set(dp, await this.o.daten.info(dp).catch(() => undefined));
+        }
+        return this.infos.get(dp);
+    }
+
+    private async rechne(q: Quelle): Promise<Inhalt | null> {
+        const quellen = this.o.quellen();
+        switch (q.art) {
+            case 'leer':
+                return null;
+            case 'wetter': {
+                if (quellen.wetter) {
+                    return quellen.wetter;
+                }
+                return quellen.wetterFehler
+                    ? {
+                          art: 'wetter',
+                          ort: quellen.ort?.name ?? '',
+                          temp: null,
+                          himmel: 'unbekannt',
+                          tag: true,
+                          max: null,
+                          min: null,
+                          regen: null,
+                          stunden: [],
+                          zeit: Date.now(),
+                          fehler: quellen.wetterFehler.slice(0, 120),
+                      }
+                    : null;
+            }
+            case 'tafel': {
+                const leer = (fehler: string): Tafel => ({
+                    art: 'tafel',
+                    name: q.titel,
+                    halt: '',
+                    fehler,
+                    abfahrten: [],
+                });
+                if (!quellen.livehub) {
+                    return leer('Livehub nicht eingerichtet');
+                }
+                const id = this.tafelId(q.tafel, quellen);
+                if (!id) {
+                    return quellen.katalog.length > 0 || q.tafel ? leer('Tafel nicht gefunden') : null;
+                }
+                const t = quellen.tafeln.get(id);
+                if (!t) {
+                    return null;
+                }
+                if (!('art' in t)) {
+                    return leer(t.fehler.slice(0, 120));
+                }
+                return q.titel ? { ...t, name: q.titel } : t;
+            }
+            case 'sonne':
+                return quellen.ort
+                    ? {
+                          art: 'sonne',
+                          ...(q.titel ? { titel: q.titel } : {}),
+                          lat: quellen.ort.lat,
+                          lon: quellen.ort.lon,
+                      }
+                    : null;
+            case 'radio':
+                return { art: 'radio', sender: quellen.sender.slice(0, 10) };
+            case 'messwerte': {
+                const zeilen = [];
+                for (const z of q.zeilen) {
+                    if (!z.dp) {
+                        continue;
+                    }
+                    const [s, i, s2, i2, er] = await Promise.all([
+                        this.zustand(z.dp),
+                        this.info(z.dp),
+                        this.zustand(z.dp2),
+                        this.info(z.dp2),
+                        this.zustand(z.erreichbar),
+                    ]);
+                    zeilen.push({
+                        name: (z.name || i?.geraet || i?.name || z.dp).slice(0, 40),
+                        wert: i ? formatiere(s?.val, i) : 'fehlt',
+                        ...(z.dp2 ? { zusatz: i2 ? formatiere(s2?.val, i2) : 'fehlt' } : {}),
+                        erreichbar: z.erreichbar ? alsJaNein(er?.val) : null,
+                        zeit: s?.ts ?? null,
+                    });
+                }
+                return { art: 'messwerte', titel: (q.titel || TITEL.messwerte).slice(0, 40), zeilen };
+            }
+            case 'text': {
+                const [s, i, s2, i2] = await Promise.all([
+                    this.zustand(q.dp),
+                    this.info(q.dp),
+                    this.zustand(q.dp2),
+                    this.info(q.dp2),
+                ]);
+                return {
+                    art: 'text',
+                    titel: (q.titel || i?.name || TITEL.text).slice(0, 40),
+                    wert: q.dp ? (i ? formatiere(s?.val, i, 200) : 'Datenpunkt fehlt') : '',
+                    ...(q.dp2 ? { info: i2 ? formatiere(s2?.val, i2, 120) : 'Datenpunkt fehlt' } : {}),
+                };
+            }
+            case 'schalter': {
+                const [s, i] = await Promise.all([this.zustand(q.dp), this.info(q.dp)]);
+                return {
+                    art: 'schalter',
+                    titel: (q.titel || i?.name || TITEL.schalter).slice(0, 40),
+                    an: alsJaNein(s?.val),
+                    schreibbar: i?.schreibbar ?? false,
+                    ...(i ? {} : { info: 'Datenpunkt fehlt' }),
+                };
+            }
+            case 'licht': {
+                const [s, i, s2, i2, s3, i3, s4, i4] = await Promise.all([
+                    this.zustand(q.dp),
+                    this.info(q.dp),
+                    this.zustand(q.dp2),
+                    this.info(q.dp2),
+                    this.zustand(q.dp3),
+                    this.info(q.dp3),
+                    this.zustand(q.dp4),
+                    this.info(q.dp4),
+                ]);
+                const weiss = q.dp3 ? weissAus(s3?.val, i3) : null;
+                return {
+                    art: 'licht',
+                    titel: (q.titel || i?.name || TITEL.licht).slice(0, 40),
+                    an: alsJaNein(s?.val),
+                    hell: q.dp2 ? aufProzent(s2?.val, i2) : null,
+                    ...(q.dp3 ? { weiss: weiss?.weiss ?? null, kelvin: weiss?.kelvin ?? null } : {}),
+                    ...(q.dp4 ? { farbe: farbeAus(s4?.val, i4) } : {}),
+                    schreibbar: i?.schreibbar ?? false,
+                };
+            }
+            case 'thermostat': {
+                const [s, i, s2, i2] = await Promise.all([
+                    this.zustand(q.dp),
+                    this.info(q.dp),
+                    this.zustand(q.dp2),
+                    this.info(q.dp2),
+                ]);
+                const min = i2?.min ?? 5;
+                const max = i2?.max !== undefined && i2.max > min ? i2.max : Math.max(min + 1, 30);
+                return {
+                    art: 'thermostat',
+                    titel: (q.titel || i2?.name || i?.name || TITEL.thermostat).slice(0, 40),
+                    ist: q.dp ? zahlAus(s?.val) : null,
+                    soll: q.dp2 ? zahlAus(s2?.val) : null,
+                    min,
+                    max: Math.min(max, min + 100),
+                    schritt: max - min > 40 ? 1 : 0.5,
+                    einheit: (i2?.einheit || i?.einheit || '°C').slice(0, 8),
+                    schreibbar: !!q.dp2 && (i2?.schreibbar ?? false),
+                };
+            }
+            case 'rollladen': {
+                const [s, i, i2] = await Promise.all([this.zustand(q.dp), this.info(q.dp), this.info(q.dp2)]);
+                return {
+                    art: 'rollladen',
+                    titel: (q.titel || i?.name || TITEL.rollladen).slice(0, 40),
+                    position: q.dp ? aufProzent(s?.val, i) : null,
+                    stopp: !!q.dp2 && (i2?.schreibbar ?? false),
+                    schreibbar: i?.schreibbar ?? false,
+                };
+            }
+            case 'abfall':
+                return abfallInhalt(q, this.o.quellen());
+            case 'nachrichten': {
+                // tafel = Name einer RSS-Quelle, leer = alle Quellen
+                const n = this.o.quellen();
+                const meldungen = q.tafel ? n.ticker.filter(m => m.quelle === q.tafel) : n.ticker;
+                const fehler =
+                    n.tickerFehler && n.ticker.length === 0
+                        ? n.tickerFehler
+                        : q.tafel && meldungen.length === 0
+                          ? `Keine Meldungen von ${q.tafel}`
+                          : '';
+                return {
+                    art: 'nachrichten',
+                    titel: (q.titel || q.tafel || TITEL.nachrichten).slice(0, 40),
+                    meldungen: meldungen.slice(0, 12),
+                    ...(fehler ? { fehler: fehler.slice(0, 120) } : {}),
+                };
+            }
+        }
+    }
+
+    // Eingabe am Display: nur auf eigene Inhalte und deren beschreibbare Felder (Abschnitt 10)
+    private async ereignis(id: string, d: Display, n: Ereignis): Promise<void> {
+        const antwort = (ok: boolean, text?: string): void =>
+            d.ziel.sende({ t: 'quittung', n: n.n, ok, ...(text ? { text } : {}) });
+        const q = d.quellen.get(n.inhalt);
+        const ziel = q ? this.ziel(q, n.setze) : undefined;
+        if (!q || ziel === undefined) {
+            antwort(
+                false,
+                q && ['schalter', 'licht', 'thermostat', 'rollladen'].includes(q.art)
+                    ? 'Feld nicht beschreibbar'
+                    : 'nicht steuerbar',
+            );
+            return;
+        }
+        this.o.ereignis?.(id, n.inhalt, n.setze);
+        try {
+            const i = await this.info(ziel.dp);
+            if (!i?.schreibbar) {
+                antwort(false, 'nur lesbar');
+                return;
+            }
+            await this.o.daten.schreibe(ziel.dp, ziel.wert(i));
+            antwort(true);
+        } catch (e) {
+            this.o.log.warn(`Display ${id}: ${n.inhalt} nicht geschrieben: ${(e as Error).message}`);
+            antwort(false, 'Schreiben fehlgeschlagen');
+        }
+    }
+
+    // Welcher Datenpunkt ein Feld vom Display aufnimmt und wie der Wert umgerechnet wird
+    private ziel(
+        q: Quelle,
+        z: Ereignis['setze'],
+    ): { dp: string; wert: (i: Datenpunktinfo) => boolean | number | string } | undefined {
+        const an = q.art === 'schalter' || q.art === 'licht';
+        if (z.an !== undefined && an && q.dp) {
+            const wert = z.an;
+            return { dp: q.dp, wert: i => (i.typ === 'number' ? Number(wert) : wert) };
+        }
+        if (q.art === 'licht') {
+            if (z.hell !== undefined && q.dp2) {
+                const p = z.hell;
+                return { dp: q.dp2, wert: i => ausProzent(p, i) };
+            }
+            if (z.weiss !== undefined && q.dp3) {
+                const w = z.weiss;
+                return { dp: q.dp3, wert: i => weissZu(w, i) };
+            }
+            if (z.farbe !== undefined && q.dp4) {
+                const f = z.farbe;
+                return { dp: q.dp4, wert: i => farbeZu(f, i) };
+            }
+        }
+        if (q.art === 'thermostat' && z.soll !== undefined && q.dp2) {
+            const soll = z.soll;
+            return {
+                dp: q.dp2,
+                wert: i => {
+                    const v = Math.max(i.min ?? -50, Math.min(i.max ?? 100, soll));
+                    return i.typ === 'string' ? String(v) : v;
+                },
+            };
+        }
+        if (q.art === 'rollladen') {
+            if (z.position !== undefined && q.dp) {
+                const p = z.position;
+                return { dp: q.dp, wert: i => ausProzent(p, i) };
+            }
+            if (z.stopp && q.dp2) {
+                return { dp: q.dp2, wert: i => (i.typ === 'number' ? 1 : true) };
+            }
+        }
+        return undefined;
+    }
+
+    private async abosAbgleichen(): Promise<void> {
+        const noetig = new Set<string>();
+        for (const d of this.displays.values()) {
+            for (const q of d.quellen.values()) {
+                for (const dp of datenpunkteVon(q)) {
+                    noetig.add(dp);
+                }
+            }
+            if (d.e.anzeige.zeitplan && d.e.anzeige.weckDp) {
+                noetig.add(d.e.anzeige.weckDp);
+            }
+        }
+        const neu = [...noetig].filter(dp => !this.abonniert.has(dp));
+        const weg = [...this.abonniert].filter(dp => !noetig.has(dp));
+        this.abonniert = noetig;
+        for (const dp of weg) {
+            this.zustaende.delete(dp);
+            this.infos.delete(dp);
+        }
+        // Vor dem Lesen abonnieren, damit keine Änderung dazwischen verloren geht
+        if (neu.length > 0) {
+            for (const dp of neu) {
+                this.zustaende.delete(dp);
+            }
+            await this.o.daten.abonniere(neu).catch(() => undefined);
+        }
+        if (weg.length > 0) {
+            await this.o.daten.kuendige(weg).catch(() => undefined);
+        }
+    }
+}
+
+// Abfall: eine Tonne (Kennung in q.tafel) oder alle sichtbaren, nach Tagen bis zur Abholung
+export function abfallInhalt(q: Quelle, stand: Quellstand): Abfall {
+    const a = stand.abfall;
+    const alle = !q.tafel;
+    const tonnen = (a?.tonnen ?? []).filter(t => alle || t.kennung === q.tafel);
+    const fehler = stand.abfallFehler && !a ? { fehler: stand.abfallFehler.slice(0, 120) } : {};
+    if (!a) {
+        return {
+            art: 'abfall',
+            titel: (q.titel || 'Abfall').slice(0, 40),
+            tonnen: [],
+            ...(stand.abfallFehler ? fehler : { fehler: 'Kalender wird geladen' }),
+        };
+    }
+    if (tonnen.length === 0) {
+        return {
+            art: 'abfall',
+            titel: (q.titel || 'Abfall').slice(0, 40),
+            tonnen: [],
+            fehler: alle ? 'Keine Tonnen' : 'Tonne nicht mehr im Kalender',
+        };
+    }
+    const zeilen = tonnen
+        .map((t: Abfalltonne) => {
+            const n = naechsterTermin(t, a.heute);
+            return {
+                name: t.name,
+                farbe: t.farbe,
+                tage: n ? Math.min(n.tage, 400) : null,
+                ...(n ? { datum: datumKurz(n.datum) } : {}),
+            };
+        })
+        .sort((x, y) => (x.tage ?? 9999) - (y.tage ?? 9999) || x.name.localeCompare(y.name));
+    return { art: 'abfall', titel: (q.titel || (alle ? 'Abfall' : tonnen[0].name)).slice(0, 40), tonnen: zeilen };
+}

@@ -1,0 +1,532 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://myzel.local/protokoll/display/v1/display-an-adapter.schema.json",
+    "title": "Nachrichten vom Display an den Adapter, Protokoll Version 1",
+    "description": "Jede Nachricht ist ein JSON-Objekt in einem WebSocket-Textframe über TLS, Pfad /display. Unbekannte Felder sind Fehler.",
+    "oneOf": [
+        {
+            "$ref": "#/$defs/hallo"
+        },
+        {
+            "$ref": "#/$defs/koppeln"
+        },
+        {
+            "$ref": "#/$defs/anfrage"
+        },
+        {
+            "$ref": "#/$defs/aufdecken"
+        },
+        {
+            "$ref": "#/$defs/ereignis"
+        },
+        {
+            "$ref": "#/$defs/messwerte"
+        },
+        {
+            "$ref": "#/$defs/hole"
+        },
+        {
+            "$ref": "#/$defs/update"
+        },
+        {
+            "$ref": "#/$defs/quittung"
+        },
+        {
+            "$ref": "#/$defs/ble"
+        },
+        {
+            "$ref": "#/$defs/bleSuche"
+        }
+    ],
+    "$defs": {
+        "hallo": {
+            "description": "Erste Nachricht eines gekoppelten Displays, innerhalb von 10 s nach Verbindungsaufbau",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "v", "display", "zugang", "geraet", "max"],
+            "properties": {
+                "t": {
+                    "const": "hallo"
+                },
+                "v": {
+                    "$ref": "gemeinsam.schema.json#/$defs/version"
+                },
+                "display": {
+                    "$ref": "gemeinsam.schema.json#/$defs/displayId"
+                },
+                "zugang": {
+                    "$ref": "gemeinsam.schema.json#/$defs/zugang"
+                },
+                "geraet": {
+                    "$ref": "gemeinsam.schema.json#/$defs/geraet"
+                },
+                "max": {
+                    "$ref": "gemeinsam.schema.json#/$defs/groesste"
+                }
+            }
+        },
+        "koppeln": {
+            "description": "Erste Nachricht eines noch nicht gekoppelten Displays, mit dem Einmalgeheimnis aus dem Kopplungsschlüssel",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "v", "geheimnis", "display", "geraet", "max"],
+            "properties": {
+                "t": {
+                    "const": "koppeln"
+                },
+                "v": {
+                    "$ref": "gemeinsam.schema.json#/$defs/version"
+                },
+                "geheimnis": {
+                    "$ref": "gemeinsam.schema.json#/$defs/geheimnis"
+                },
+                "display": {
+                    "$ref": "gemeinsam.schema.json#/$defs/displayId"
+                },
+                "geraet": {
+                    "$ref": "gemeinsam.schema.json#/$defs/geraet"
+                },
+                "max": {
+                    "$ref": "gemeinsam.schema.json#/$defs/groesste"
+                }
+            }
+        },
+        "anfrage": {
+            "description": "Erste Nachricht eines ungekoppelten Displays, das den Adapter per mDNS gefunden hat: Kopplung mit Code. zusage ist SHA-256 der Zufallszahl des Displays; aufgedeckt wird sie erst, nachdem der Adapter seine geschickt hat. So kann ein Mitleser den Code nicht vorab festlegen.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "v", "display", "geraet", "max", "zusage"],
+            "properties": {
+                "t": {
+                    "const": "anfrage"
+                },
+                "v": {
+                    "$ref": "gemeinsam.schema.json#/$defs/version"
+                },
+                "display": {
+                    "$ref": "gemeinsam.schema.json#/$defs/displayId"
+                },
+                "geraet": {
+                    "$ref": "gemeinsam.schema.json#/$defs/geraet"
+                },
+                "max": {
+                    "$ref": "gemeinsam.schema.json#/$defs/groesste"
+                },
+                "zusage": {
+                    "$ref": "gemeinsam.schema.json#/$defs/hashwert"
+                }
+            }
+        },
+        "aufdecken": {
+            "description": "Antwort auf kopplung: die Zufallszahl des Displays. Danach zeigen Display und Admin denselben Code, wenn niemand dazwischen sitzt.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "n"],
+            "properties": {
+                "t": {
+                    "const": "aufdecken"
+                },
+                "n": {
+                    "$ref": "gemeinsam.schema.json#/$defs/zufall"
+                }
+            }
+        },
+        "ereignis": {
+            "description": "Eingabe am Display; wirkt nur auf Inhalte dieses Displays",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "n", "inhalt", "setze"],
+            "properties": {
+                "t": {
+                    "const": "ereignis"
+                },
+                "n": {
+                    "$ref": "gemeinsam.schema.json#/$defs/nummer"
+                },
+                "inhalt": {
+                    "$ref": "gemeinsam.schema.json#/$defs/inhaltId"
+                },
+                "setze": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "minProperties": 1,
+                    "maxProperties": 1,
+                    "properties": {
+                        "an": {
+                            "type": "boolean"
+                        },
+                        "hell": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        "weiss": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        "farbe": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$"
+                        },
+                        "soll": {
+                            "type": "number",
+                            "minimum": -50,
+                            "maximum": 150
+                        },
+                        "position": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        "stopp": {
+                            "const": true
+                        }
+                    }
+                }
+            }
+        },
+        "messwerte": {
+            "description": "Eigene Werte und Zustand des Displays, bei Änderung und spätestens jede Minute; nur geänderte Felder",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "werte"],
+            "properties": {
+                "t": {
+                    "const": "messwerte"
+                },
+                "werte": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [],
+                    "properties": {
+                        "rssi": {
+                            "type": "integer",
+                            "minimum": -127,
+                            "maximum": 0
+                        },
+                        "akku": {
+                            "anyOf": [
+                                {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 100
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        },
+                        "laden": {
+                            "type": "boolean"
+                        },
+                        "netzteil": {
+                            "type": "boolean"
+                        },
+                        "spannung": {
+                            "anyOf": [
+                                {
+                                    "type": "number"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        },
+                        "strom": {
+                            "anyOf": [
+                                {
+                                    "type": "number"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        },
+                        "chiptemp": {
+                            "anyOf": [
+                                {
+                                    "type": "number"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        },
+                        "laufzeit": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "speicher": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "bewegt": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "lage": {
+                            "enum": ["hochkant", "hochkantKopf", "quer", "querLinks", "liegt", "unbekannt"]
+                        },
+                        "anwesend": {
+                            "type": "boolean"
+                        },
+                        "raumhell": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        "geraeusch": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 140
+                        },
+                        "an": {
+                            "type": "boolean"
+                        },
+                        "helligkeit": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        "hellAmDisplay": {
+                            "description": "Am Display eingestellte Helligkeit (Regler auf der Gerätekarte), einmal nach dem Loslassen; der Adapter übernimmt sie in die Einstellungen",
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        "akkuHellAmDisplay": {
+                            "description": "Wie hellAmDisplay, aber im Akkubetrieb mit „dunkler“: die Helligkeit für den Akku",
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        "seite": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 8
+                        },
+                        "radio": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["sender"],
+                            "properties": {
+                                "sender": {
+                                    "type": "integer",
+                                    "minimum": -1,
+                                    "maximum": 9
+                                },
+                                "lautstaerke": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 100
+                                },
+                                "titel": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "hole": {
+            "description": "Nächsten Ausschnitt des angebotenen Firmware-Abbilds anfordern",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "ab", "laenge"],
+            "properties": {
+                "t": {
+                    "const": "hole"
+                },
+                "ab": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "laenge": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 32768
+                }
+            }
+        },
+        "update": {
+            "description": "Fortschritt eines Firmware-Updates",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "stand"],
+            "properties": {
+                "t": {
+                    "const": "update"
+                },
+                "stand": {
+                    "enum": ["laedt", "fertig", "fehler"]
+                },
+                "prozent": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                },
+                "text": {
+                    "type": "string",
+                    "maxLength": 120
+                }
+            }
+        },
+        "ble": {
+            "description": "Bluetooth-Proxy: zuletzt gehörte Sensoren (BTHome v2, pvvx/ATC, Xiaomi MiBeacon), höchstens einmal je Minute",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "geraete"],
+            "properties": {
+                "t": {
+                    "const": "ble"
+                },
+                "geraete": {
+                    "type": "array",
+                    "maxItems": 32,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["mac", "rssi", "typ", "werte"],
+                        "properties": {
+                            "mac": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{12}$"
+                            },
+                            "name": {
+                                "type": "string",
+                                "maxLength": 32
+                            },
+                            "rssi": {
+                                "type": "integer",
+                                "minimum": -127,
+                                "maximum": 20
+                            },
+                            "typ": {
+                                "enum": ["bthome", "pvvx", "xiaomi"]
+                            },
+                            "werte": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "temperatur": {
+                                        "type": "number"
+                                    },
+                                    "feuchte": {
+                                        "type": "number"
+                                    },
+                                    "batterie": {
+                                        "type": "number"
+                                    },
+                                    "spannung": {
+                                        "type": "number"
+                                    },
+                                    "druck": {
+                                        "type": "number"
+                                    },
+                                    "helligkeit": {
+                                        "type": "number"
+                                    },
+                                    "co2": {
+                                        "type": "number"
+                                    },
+                                    "bewegung": {
+                                        "type": "number"
+                                    },
+                                    "oeffnung": {
+                                        "type": "number"
+                                    },
+                                    "taste": {
+                                        "type": "number"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "bleSuche": {
+            "description": "Ergebnis einer Bluetooth-Suche (Befehl bleSuche): nur Geräte mit Sensordaten und wie der Proxy sie liest",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "sek", "geraete"],
+            "properties": {
+                "t": {
+                    "const": "bleSuche"
+                },
+                "sek": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 120
+                },
+                "geraete": {
+                    "type": "array",
+                    "maxItems": 24,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["mac", "rssi", "format"],
+                        "properties": {
+                            "mac": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{12}$"
+                            },
+                            "name": {
+                                "type": "string",
+                                "maxLength": 32
+                            },
+                            "rssi": {
+                                "type": "integer",
+                                "minimum": -127,
+                                "maximum": 20
+                            },
+                            "format": {
+                                "enum": [
+                                    "bthome",
+                                    "pvvx",
+                                    "atc",
+                                    "xiaomi",
+                                    "bthome-verschluesselt",
+                                    "xiaomi-verschluesselt",
+                                    "xiaomi-ohne-werte",
+                                    "qingping",
+                                    "unlesbar"
+                                ]
+                            },
+                            "produkt": {
+                                "description": "Xiaomi: Produktkennung aus dem MiBeacon",
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 65535
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "quittung": {
+            "description": "Antwort auf befehl mit n",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "n", "ok"],
+            "properties": {
+                "t": {
+                    "const": "quittung"
+                },
+                "n": {
+                    "$ref": "gemeinsam.schema.json#/$defs/nummer"
+                },
+                "ok": {
+                    "type": "boolean"
+                },
+                "text": {
+                    "type": "string",
+                    "maxLength": 120
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,90 @@
+import type { Datenpunktinfo } from './inhalte/format';
+import type { Datenquelle, Zustand } from './inhalte/verteiler';
+
+// Fremde Datenpunkte für die Inhalte der Displays
+
+const nameAus = (name: unknown): string => {
+    if (typeof name === 'string') {
+        return name;
+    }
+    if (typeof name === 'object' && name !== null) {
+        const n = name as Record<string, unknown>;
+        const text = n.de ?? n.en ?? Object.values(n)[0];
+        return typeof text === 'string' ? text : '';
+    }
+    return '';
+};
+
+// common.states als Objekt oder als "0:aus;1:an"
+const texteAus = (states: unknown): Record<string, string> | undefined => {
+    if (typeof states === 'string') {
+        const t: Record<string, string> = {};
+        for (const teil of states.split(';')) {
+            const i = teil.indexOf(':');
+            if (i > 0) {
+                t[teil.slice(0, i)] = teil.slice(i + 1);
+            }
+        }
+        return Object.keys(t).length > 0 ? t : undefined;
+    }
+    if (typeof states === 'object' && states !== null && !Array.isArray(states)) {
+        const t: Record<string, string> = {};
+        for (const [k, v] of Object.entries(states as Record<string, unknown>)) {
+            if (typeof v === 'string') {
+                t[k] = v;
+            }
+        }
+        return Object.keys(t).length > 0 ? t : undefined;
+    }
+    return undefined;
+};
+
+const zahl = (w: unknown): number | undefined => (typeof w === 'number' && Number.isFinite(w) ? w : undefined);
+
+export class IoBrokerDaten implements Datenquelle {
+    public constructor(private readonly adapter: ioBroker.Adapter) {}
+
+    public async lies(dp: string): Promise<Zustand | undefined> {
+        const s = await this.adapter.getForeignStateAsync(dp);
+        return s ? { val: s.val, ts: s.ts } : undefined;
+    }
+
+    public async info(dp: string): Promise<Datenpunktinfo | undefined> {
+        const o = await this.adapter.getForeignObjectAsync(dp);
+        if (o?.type !== 'state') {
+            return undefined;
+        }
+        const c = o.common;
+        // Bluetooth-Sensoren des Proxys: Name des Sensors für Zeilen ohne eigenen Namen
+        const ble = dp.startsWith(`${this.adapter.namespace}.ble.`)
+            ? /^(.+\.ble\.[0-9a-f]{12})\.[a-z0-9]+$/.exec(dp)
+            : null;
+        const geraet = ble ? nameAus((await this.adapter.getForeignObjectAsync(ble[1]))?.common?.name) : '';
+        return {
+            name: nameAus(c.name).slice(0, 40),
+            ...(geraet ? { geraet: geraet.slice(0, 40) } : {}),
+            typ: c.type,
+            einheit: c.unit,
+            min: zahl(c.min),
+            max: zahl(c.max),
+            texte: texteAus(c.states),
+            schreibbar: c.write !== false,
+        };
+    }
+
+    public async abonniere(dps: string[]): Promise<void> {
+        for (const dp of dps) {
+            await this.adapter.subscribeForeignStatesAsync(dp);
+        }
+    }
+
+    public async kuendige(dps: string[]): Promise<void> {
+        for (const dp of dps) {
+            await this.adapter.unsubscribeForeignStatesAsync(dp);
+        }
+    }
+
+    public async schreibe(dp: string, wert: boolean | number | string): Promise<void> {
+        await this.adapter.setForeignStateAsync(dp, wert, false);
+    }
+}

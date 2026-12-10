@@ -1,0 +1,836 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://myzel.local/protokoll/display/v1/gemeinsam.schema.json",
+    "title": "Gemeinsame Bausteine des Display-Protokolls",
+    "$defs": {
+        "version": {
+            "description": "Protokollversion. Das Display sendet die neueste, die es kennt; der Adapter antwortet in dieser oder lehnt mit fehler version ab.",
+            "enum": [1]
+        },
+        "displayId": {
+            "description": "Vom Display vorgeschlagen (Modell und die letzten drei Bytes der MAC), vom Admin bestätigt; Name des Objekts displays.<id>",
+            "type": "string",
+            "pattern": "^[a-z0-9]{2,12}-[0-9a-f]{6}$"
+        },
+        "adapterId": {
+            "type": "string",
+            "pattern": "^[a-z2-7]{26}$"
+        },
+        "zugang": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "geheimnis": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$"
+        },
+        "zeit": {
+            "description": "Millisekunden seit 1970 (UTC), wie ts in ioBroker",
+            "type": "integer",
+            "minimum": 1577836800000,
+            "maximum": 4102444800000
+        },
+        "nummer": {
+            "description": "Laufende Nummer, vom Absender vergeben",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+        },
+        "groesste": {
+            "description": "Größte Nachricht in Byte, die das Display annimmt; der Adapter hält sich daran",
+            "type": "integer",
+            "minimum": 4096,
+            "maximum": 65536
+        },
+        "geraet": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["modell", "firmware", "breite", "hoehe"],
+            "properties": {
+                "modell": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9-]{1,20}$"
+                },
+                "firmware": {
+                    "type": "string",
+                    "pattern": "^[0-9A-Za-z.+-]{1,20}$"
+                },
+                "breite": {
+                    "description": "Pixel in der Lage, in der das Display hängt",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8192
+                },
+                "hoehe": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8192
+                },
+                "raster": {
+                    "description": "Raster der Kachelseiten (Spalten mal Zeilen)",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["spalten", "zeilen"],
+                    "properties": {
+                        "spalten": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 12
+                        },
+                        "zeilen": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 16
+                        }
+                    }
+                }
+            }
+        },
+        "fehlercode": {
+            "enum": ["zugang", "version", "rechte", "ungueltig", "zuviel", "abgelehnt", "abgelaufen", "intern"]
+        },
+        "adresse": {
+            "description": "host:port, IPv6 in eckigen Klammern",
+            "type": "string",
+            "maxLength": 270,
+            "pattern": "^(\\[[0-9a-fA-F:]+\\]|[A-Za-z0-9.-]+):[0-9]{1,5}$"
+        },
+        "zufall": {
+            "description": "16 Zufallsbyte, Base64url ohne Auffüllung",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$"
+        },
+        "hashwert": {
+            "description": "SHA-256, Base64url ohne Auffüllung",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "inhaltId": {
+            "description": "Kennung eines Inhalts, vom Adapter vergeben",
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,32}$"
+        },
+        "himmel": {
+            "description": "Wetterlage nach den Symbolen von Bright Sky",
+            "enum": [
+                "unbekannt",
+                "klar",
+                "heiter",
+                "bewoelkt",
+                "nebel",
+                "wind",
+                "regen",
+                "schneeregen",
+                "schnee",
+                "hagel",
+                "gewitter"
+            ]
+        },
+        "verkehrsmittel": {
+            "enum": ["sbahn", "bus", "ubahn", "tram", "regio", "fern", "sev", "sonst"]
+        },
+        "sekunden": {
+            "description": "Sekunden seit 1970 (UTC)",
+            "type": "integer",
+            "minimum": 1577836800,
+            "maximum": 4102444800
+        },
+        "sha256": {
+            "description": "SHA-256 in Base64url ohne Füllzeichen",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "inhalt": {
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/inhalt_wetter"
+                },
+                {
+                    "$ref": "#/$defs/inhalt_tafel"
+                },
+                {
+                    "$ref": "#/$defs/inhalt_messwerte"
+                },
+                {
+                    "$ref": "#/$defs/inhalt_sonne"
+                },
+                {
+                    "$ref": "#/$defs/inhalt_radio"
+                },
+                {
+                    "$ref": "#/$defs/inhalt_text"
+                },
+                {
+                    "$ref": "#/$defs/inhalt_schalter"
+                },
+                {
+                    "$ref": "#/$defs/inhalt_licht"
+                },
+                {
+                    "$ref": "#/$defs/inhalt_thermostat"
+                },
+                {
+                    "$ref": "#/$defs/inhalt_rollladen"
+                },
+                {
+                    "$ref": "#/$defs/inhalt_nachrichten"
+                },
+                {
+                    "$ref": "#/$defs/inhalt_ticker"
+                },
+                {
+                    "$ref": "#/$defs/inhalt_abfall"
+                }
+            ]
+        },
+        "inhalt_wetter": {
+            "description": "Wetter vom DWD über Bright Sky; Stunden von heute bis übermorgen",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["art", "ort", "temp", "himmel", "tag", "max", "min", "regen", "stunden", "zeit"],
+            "properties": {
+                "art": {
+                    "const": "wetter"
+                },
+                "ort": {
+                    "type": "string",
+                    "maxLength": 60
+                },
+                "temp": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "himmel": {
+                    "$ref": "gemeinsam.schema.json#/$defs/himmel"
+                },
+                "tag": {
+                    "type": "boolean"
+                },
+                "max": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "min": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "regen": {
+                    "anyOf": [
+                        {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "stunden": {
+                    "type": "array",
+                    "maxItems": 80,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["z", "t", "r", "h", "tag"],
+                        "properties": {
+                            "z": {
+                                "$ref": "gemeinsam.schema.json#/$defs/sekunden"
+                            },
+                            "t": {
+                                "anyOf": [
+                                    {
+                                        "type": "number"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "r": {
+                                "anyOf": [
+                                    {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "h": {
+                                "$ref": "gemeinsam.schema.json#/$defs/himmel"
+                            },
+                            "tag": {
+                                "type": "boolean"
+                            }
+                        }
+                    }
+                },
+                "zeit": {
+                    "$ref": "gemeinsam.schema.json#/$defs/zeit"
+                },
+                "fehler": {
+                    "type": "string",
+                    "maxLength": 120
+                }
+            }
+        },
+        "inhalt_tafel": {
+            "description": "Abfahrten einer Livehub-Tafel; ts ist die erwartete Abfahrt",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["art", "name", "halt", "abfahrten"],
+            "properties": {
+                "art": {
+                    "const": "tafel"
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 60
+                },
+                "halt": {
+                    "type": "string",
+                    "maxLength": 80
+                },
+                "fehler": {
+                    "type": "string",
+                    "maxLength": 120
+                },
+                "abfahrten": {
+                    "type": "array",
+                    "maxItems": 40,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["linie", "mittel", "ziel", "ts", "plan", "echtzeit", "faellt"],
+                        "properties": {
+                            "linie": {
+                                "type": "string",
+                                "maxLength": 16
+                            },
+                            "mittel": {
+                                "$ref": "gemeinsam.schema.json#/$defs/verkehrsmittel"
+                            },
+                            "ziel": {
+                                "type": "string",
+                                "maxLength": 80
+                            },
+                            "ts": {
+                                "$ref": "gemeinsam.schema.json#/$defs/sekunden"
+                            },
+                            "plan": {
+                                "$ref": "gemeinsam.schema.json#/$defs/sekunden"
+                            },
+                            "verspaetung": {
+                                "anyOf": [
+                                    {
+                                        "type": "integer",
+                                        "minimum": -600,
+                                        "maximum": 6000
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "echtzeit": {
+                                "type": "boolean"
+                            },
+                            "faellt": {
+                                "type": "boolean"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "inhalt_messwerte": {
+            "description": "Werte aus ioBroker, vom Adapter mit Einheit formatiert; der Knoten zeigt die erste Zeile",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["art", "titel", "zeilen"],
+            "properties": {
+                "art": {
+                    "const": "messwerte"
+                },
+                "titel": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "zeilen": {
+                    "type": "array",
+                    "maxItems": 6,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["name", "wert"],
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "maxLength": 40
+                            },
+                            "wert": {
+                                "type": "string",
+                                "maxLength": 40
+                            },
+                            "zusatz": {
+                                "type": "string",
+                                "maxLength": 40
+                            },
+                            "erreichbar": {
+                                "anyOf": [
+                                    {
+                                        "type": "boolean"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "zeit": {
+                                "anyOf": [
+                                    {
+                                        "type": "integer"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "inhalt_sonne": {
+            "description": "Auf- und Untergang rechnet das Display selbst",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["art", "lat", "lon"],
+            "properties": {
+                "art": {
+                    "const": "sonne"
+                },
+                "titel": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "lat": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                },
+                "lon": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                }
+            }
+        },
+        "inhalt_radio": {
+            "description": "Senderliste; den Strom spielt das Display selbst",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["art", "sender"],
+            "properties": {
+                "art": {
+                    "const": "radio"
+                },
+                "sender": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["name", "url"],
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "maxLength": 40
+                            },
+                            "url": {
+                                "type": "string",
+                                "maxLength": 300,
+                                "pattern": "^https?://"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "inhalt_text": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["art", "titel", "wert"],
+            "properties": {
+                "art": {
+                    "const": "text"
+                },
+                "titel": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "wert": {
+                    "type": "string",
+                    "maxLength": 200
+                },
+                "info": {
+                    "type": "string",
+                    "maxLength": 120
+                }
+            }
+        },
+        "inhalt_schalter": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["art", "titel", "an", "schreibbar"],
+            "properties": {
+                "art": {
+                    "const": "schalter"
+                },
+                "titel": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "an": {
+                    "anyOf": [
+                        {
+                            "type": "boolean"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "schreibbar": {
+                    "type": "boolean"
+                },
+                "erreichbar": {
+                    "anyOf": [
+                        {
+                            "type": "boolean"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "info": {
+                    "type": "string",
+                    "maxLength": 60
+                }
+            }
+        },
+        "inhalt_licht": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["art", "titel", "an", "hell", "schreibbar"],
+            "properties": {
+                "art": {
+                    "const": "licht"
+                },
+                "titel": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "an": {
+                    "anyOf": [
+                        {
+                            "type": "boolean"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "hell": {
+                    "anyOf": [
+                        {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "weiss": {
+                    "anyOf": [
+                        {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "description": "Weißton 0 (warm) bis 100 (kalt)"
+                },
+                "kelvin": {
+                    "anyOf": [
+                        {
+                            "type": "integer",
+                            "minimum": 1000,
+                            "maximum": 12000
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "farbe": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "schreibbar": {
+                    "type": "boolean"
+                },
+                "erreichbar": {
+                    "anyOf": [
+                        {
+                            "type": "boolean"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            }
+        },
+        "inhalt_thermostat": {
+            "description": "Heizung: Ist- und Solltemperatur",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["art", "titel", "ist", "soll", "min", "max", "schritt", "einheit", "schreibbar"],
+            "properties": {
+                "art": {
+                    "const": "thermostat"
+                },
+                "titel": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "ist": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "soll": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "min": {
+                    "type": "number"
+                },
+                "max": {
+                    "type": "number"
+                },
+                "schritt": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                },
+                "einheit": {
+                    "type": "string",
+                    "maxLength": 8
+                },
+                "schreibbar": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "inhalt_rollladen": {
+            "description": "Rollladen: Position 0 (zu) bis 100 (offen)",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["art", "titel", "position", "stopp", "schreibbar"],
+            "properties": {
+                "art": {
+                    "const": "rollladen"
+                },
+                "titel": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "position": {
+                    "anyOf": [
+                        {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "stopp": {
+                    "type": "boolean"
+                },
+                "schreibbar": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "inhalt_nachrichten": {
+            "description": "Schlagzeilen der RSS-Quellen als Liste",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["art", "titel", "meldungen"],
+            "properties": {
+                "art": {
+                    "const": "nachrichten"
+                },
+                "titel": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "meldungen": {
+                    "type": "array",
+                    "maxItems": 12,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["quelle", "titel"],
+                        "properties": {
+                            "quelle": {
+                                "type": "string",
+                                "maxLength": 40
+                            },
+                            "titel": {
+                                "type": "string",
+                                "maxLength": 200
+                            }
+                        }
+                    }
+                },
+                "fehler": {
+                    "type": "string",
+                    "maxLength": 120
+                }
+            }
+        },
+        "inhalt_abfall": {
+            "description": "Abfallkalender: eine Tonne oder alle, nach Tagen bis zur Abholung sortiert",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["art", "titel", "tonnen"],
+            "properties": {
+                "art": {
+                    "const": "abfall"
+                },
+                "titel": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "tonnen": {
+                    "type": "array",
+                    "maxItems": 12,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["name", "farbe", "tage"],
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "maxLength": 30
+                            },
+                            "farbe": {
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$"
+                            },
+                            "tage": {
+                                "description": "Tage bis zur nächsten Abholung, 0 = heute; null = kein Termin mehr",
+                                "type": ["integer", "null"],
+                                "minimum": 0,
+                                "maximum": 400
+                            },
+                            "datum": {
+                                "description": "Tag der Abholung, etwa „Mi 10.12.“",
+                                "type": "string",
+                                "maxLength": 12
+                            }
+                        }
+                    }
+                },
+                "fehler": {
+                    "type": "string",
+                    "maxLength": 120
+                }
+            }
+        },
+        "inhalt_ticker": {
+            "description": "Schlagzeilen der Laufschrift",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["art", "meldungen"],
+            "properties": {
+                "art": {
+                    "const": "ticker"
+                },
+                "meldungen": {
+                    "type": "array",
+                    "maxItems": 30,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["quelle", "titel"],
+                        "properties": {
+                            "quelle": {
+                                "type": "string",
+                                "maxLength": 40
+                            },
+                            "titel": {
+                                "type": "string",
+                                "maxLength": 200
+                            }
+                        }
+                    }
+                },
+                "fehler": {
+                    "type": "string",
+                    "maxLength": 120
+                }
+            }
+        }
+    }
+}
