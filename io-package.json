@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.12",
+        "version": "0.1.13",
         "news": {
+            "0.1.13": {
+                "en": "Tab5 firmware 0.10.20: a double tap on an empty spot switches the screen off like at night, a single tap wakes it",
+                "de": "Tab5-Firmware 0.10.20: Ein Doppeltipp auf eine freie Stelle schaltet den Bildschirm aus wie nachts, ein Tipp weckt ihn"
+            },
             "0.1.12": {
                 "en": "Tab5 firmware 0.10.19: the Bluetooth pass-through only disconnects once everything sent has arrived, so large print jobs are no longer cut off",
                 "de": "Tab5-Firmware 0.10.19: Die Bluetooth-Durchreiche trennt erst, wenn alles Gesendete angekommen ist; große Druckaufträge werden nicht mehr abgeschnitten"
