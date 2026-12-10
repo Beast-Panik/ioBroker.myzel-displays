@@ -1,5 +1,6 @@
 import * as utils from '@iobroker/adapter-core';
 import { join } from 'node:path';
+import adapterAnDisplay from '../protokoll/v1/adapter-an-display.schema.json';
 import gemeinsam from '../protokoll/v1/gemeinsam.schema.json';
 import { type Betrieb, Geraete, Verwaltung } from './admin/geraete';
 import { automatischeAdressen } from './basis/heimnetz';
@@ -13,8 +14,9 @@ import { befehlAus, datenpunkteAus } from './displays/steuerung';
 import { pruefeEinstellungen } from './einstellungen';
 import { type Mitgeliefert, mitgelieferteAbbilder } from './firmware/mitgeliefert';
 import { Firmwareverteilung } from './firmware/verteilung';
+import { Durchreiche, instanzen, namensanfaenge } from './inhalte/durchreiche';
 import { einstellungenAus, mitHelligkeit } from './inhalte/einstellungen';
-import type { Sender, VomDisplay } from './inhalte/typen';
+import type { BleProbeAuftrag, Sender, VomDisplay } from './inhalte/typen';
 import { type Quellstand, Verteiler } from './inhalte/verteiler';
 import { IoBrokerDaten } from './iobroker-daten';
 import { httpAbruf } from './quellen/abruf';
@@ -35,11 +37,17 @@ import { type VorschauEingabe, vorschauSvg } from './admin/vorschau';
 const PRODUKT = 'myzel-displays';
 const IDENTITAET = 'identitaet';
 const pruefeAdapterId = erstellePruefer({ $ref: `${gemeinsam.$id}#/$defs/adapterId` }, [gemeinsam]);
+// Auftrag der Bluetooth-Probe wie im Befehl an das Display
+const pruefeProbe = erstellePruefer({ $ref: `${adapterAnDisplay.$id}#/$defs/befehl/properties/bleProbe` }, [
+    gemeinsam,
+    adapterAnDisplay,
+]);
 
 class MyzelDisplays extends utils.Adapter {
     private server?: Server;
     private betrieb?: Betrieb;
     private verteiler?: Verteiler;
+    private durchreiche?: Durchreiche;
     private quellen?: Quellen;
     private ble?: BleAblage;
     private beendet = false;
@@ -76,6 +84,14 @@ class MyzelDisplays extends utils.Adapter {
         }
         if (obj.command === 'bleNamen') {
             void this.bleNachricht(obj);
+            return;
+        }
+        if (obj.command === 'bleProbe') {
+            void this.probeNachricht(obj);
+            return;
+        }
+        if (['bleDisplays', 'bleGeraete', 'bleVerbinden', 'bleSenden', 'bleTrennen'].includes(obj.command)) {
+            void this.durchreicheNachricht(obj);
             return;
         }
         if (obj.command === 'vorschau' && obj.callback) {
@@ -179,6 +195,18 @@ class MyzelDisplays extends utils.Adapter {
                 void ablage.schreibeWerte(id, {
                     'ereignisse.letztes': JSON.stringify({ inhalt, ...setze, ts: Date.now() }),
                 }),
+            durchreiche: {
+                nachricht: (id, n) => this.durchreiche?.nachricht(id, n),
+                displayGetrennt: id => this.durchreiche?.displayGetrennt(id),
+            },
+        });
+        this.durchreiche = new Durchreiche({
+            befehl: (id, b) => verteiler.befehl(id, b),
+            anzeige: id => verteiler.anzeige(id),
+            verbunden: () => verteiler.verbundene(),
+            melde: (instanz, befehl, n) => this.sendTo(instanz, befehl, n),
+            freigaben: () => this.freigaben(),
+            log: this.log,
         });
         this.quellen = quellen;
         this.verteiler = verteiler;
@@ -434,6 +462,83 @@ class MyzelDisplays extends utils.Adapter {
     }
 
     // Knopf in den Instanzeinstellungen: Tabelle der Bluetooth-Namen mit allen bekannten Sensoren füllen
+    // Bluetooth-Probe (KONZEPT-DISPLAYS.md 15.2): sendTo('myzel-displays.0', 'bleProbe', { display, name, daten, … })
+    private async probeNachricht(obj: ioBroker.Message): Promise<void> {
+        const antwort = (a: object): void => {
+            if (obj.callback) {
+                this.sendTo(obj.from, obj.command, a, obj.callback);
+            }
+        };
+        const m = (typeof obj.message === 'object' && obj.message !== null ? obj.message : {}) as Record<
+            string,
+            unknown
+        >;
+        const { display, ...auftrag } = m;
+        if (!this.verteiler) {
+            antwort({ ok: false, text: 'Der Adapter läuft nicht, erst die Einstellungen prüfen' });
+            return;
+        }
+        if (typeof display !== 'string' || !display) {
+            antwort({ ok: false, text: 'display fehlt' });
+            return;
+        }
+        if (
+            typeof auftrag.name === 'string' &&
+            !this.freigaben().namen.some(n => (auftrag.name as string).startsWith(n))
+        ) {
+            antwort({ ok: false, text: 'Namensanfang nicht freigegeben (Einstellungen, Reiter Bluetooth)' });
+            return;
+        }
+        const fehler = pruefeProbe(auftrag);
+        if (fehler.length > 0) {
+            const text = `Auftrag ungültig: ${fehler.join('; ').slice(0, 300)}`;
+            this.log.warn(`Bluetooth-Probe ${display}: ${text}`);
+            antwort({ ok: false, text });
+            return;
+        }
+        try {
+            const r = await this.verteiler.bleProbe(display, auftrag as unknown as BleProbeAuftrag);
+            const e = r.ergebnis;
+            const werte = e
+                ? `, MTU ${e.mtu}, Suche ${e.ms.suche} ms, Verbinden ${e.ms.verbinden} ms, Senden ${e.ms.senden} ms für ` +
+                  `${e.bytes} Bytes, ${e.meldungen.length} Meldungen, intern frei ${e.intern.vorher} (tiefstens ${e.intern.tief})`
+                : '';
+            this.log.info(`Bluetooth-Probe ${display}: ${r.text ?? (r.ok ? 'fertig' : 'abgelehnt')}${werte}`);
+            if (e) {
+                // für den Versuch: Merkmale und Meldungen, ohne Name des Geräts
+                const { name: _name, ...ohneName } = e;
+                this.log.info(`Bluetooth-Probe ${display}, Einzelheiten: ${JSON.stringify(ohneName)}`);
+            }
+            antwort(r);
+        } catch (e) {
+            antwort({ ok: false, text: (e as Error).message });
+        }
+    }
+
+    private freigaben(): { instanzen: string[]; namen: string[] } {
+        return {
+            instanzen: instanzen(this.config.bleDurchreicheInstanzen ?? ''),
+            namen: namensanfaenge(this.config.bleDurchreicheNamen ?? ''),
+        };
+    }
+
+    // Bluetooth-Durchreiche (KONZEPT-DISPLAYS.md 15.3): bleDisplays, bleGeraete, bleVerbinden, bleSenden, bleTrennen
+    private async durchreicheNachricht(obj: ioBroker.Message): Promise<void> {
+        let a: object;
+        if (!this.durchreiche) {
+            a = { ok: false, text: 'Der Adapter läuft nicht, erst die Einstellungen prüfen' };
+        } else {
+            try {
+                a = await this.durchreiche.anfrage(obj.from, obj.command, obj.message);
+            } catch (e) {
+                a = { ok: false, text: (e as Error).message };
+            }
+        }
+        if (obj.callback) {
+            this.sendTo(obj.from, obj.command, a, obj.callback);
+        }
+    }
+
     private async bleNachricht(obj: ioBroker.Message): Promise<void> {
         const antwort = (a: object): void => {
             if (obj.callback) {
@@ -586,6 +691,7 @@ class MyzelDisplays extends utils.Adapter {
         try {
             this.beendet = true;
             this.quellen?.beende();
+            this.durchreiche?.beende();
             this.verteiler?.beende();
             void this.setState('info.connection', false, true);
             (this.server?.beende() ?? Promise.resolve())

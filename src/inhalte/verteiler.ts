@@ -25,6 +25,8 @@ import type {
     Tafel,
     BleFund,
     BleGeraet,
+    BleProbeAuftrag,
+    BleProbeErgebnis,
     VomDisplay,
     Wetter,
 } from './typen';
@@ -81,6 +83,8 @@ export interface VerteilerOptionen {
     // Ereignisse für Skripte (displays.<id>.ereignisse)
     ereignis?: (id: string, inhalt: string, setze: Ereignis['setze']) => void;
     ble?: (id: string, geraete: BleGeraet[]) => void;
+    // Bluetooth-Durchreiche: Nachrichten des Displays und Trennung (durchreiche.ts)
+    durchreiche?: { nachricht: (id: string, n: VomDisplay) => void; displayGetrennt: (id: string) => void };
     verzoegerungMs?: number;
 }
 
@@ -116,6 +120,8 @@ export class Verteiler {
     private readonly displays = new Map<string, Display>();
     // laufende Bluetooth-Suchen je Display: Abschluss und Frist
     private readonly suchen = new Map<string, { fertig: (f?: BleFund[]) => void; frist: NodeJS.Timeout }>();
+    // laufende Bluetooth-Proben je Display
+    private readonly proben = new Map<string, { fertig: (e?: BleProbeErgebnis) => void; frist: NodeJS.Timeout }>();
     private readonly zustaende = new Map<string, Zustand | undefined>();
     private readonly infos = new Map<string, Datenpunktinfo | undefined>();
     private abonniert = new Set<string>();
@@ -156,6 +162,7 @@ export class Verteiler {
             fertig(false, 'Display getrennt');
         }
         this.displays.delete(id);
+        this.o.durchreiche?.displayGetrennt(id);
         void this.abosAbgleichen();
     }
 
@@ -239,6 +246,15 @@ export class Verteiler {
         return [...ids];
     }
 
+    // Anzeigeeinstellungen eines verbundenen Displays
+    public anzeige(id: string): DisplayEinstellungen['anzeige'] | undefined {
+        return this.displays.get(id)?.e.anzeige;
+    }
+
+    public verbundene(): string[] {
+        return [...this.displays.keys()];
+    }
+
     // Befehl an ein verbundenes Display; mit Rückmeldung, sobald es quittiert (höchstens 10 s)
     public befehl(id: string, b: Omit<Befehl, 't' | 'n'>): Promise<{ ok: boolean; text?: string }> {
         const d = this.displays.get(id);
@@ -291,6 +307,42 @@ export class Verteiler {
         }
     }
 
+    // Bluetooth-Probe (KONZEPT-DISPLAYS.md 15.2): ein Ablauf als GATT-Client, nur mit eingeschaltetem Proxy. Das Display
+    // bricht nach 30 s ab; die Frist hier deckt dazu langsame GATT-Abfragen und das Trennen.
+    public async bleProbe(
+        id: string,
+        auftrag: BleProbeAuftrag,
+    ): Promise<{ ok: boolean; text?: string; ergebnis?: BleProbeErgebnis }> {
+        const d = this.displays.get(id);
+        if (!d) {
+            return { ok: false, text: 'Display nicht verbunden' };
+        }
+        if (!d.e.anzeige.ble) {
+            return { ok: false, text: 'Bluetooth-Proxy ist aus' };
+        }
+        if (!d.e.anzeige.bleDurchreiche) {
+            return { ok: false, text: 'Bluetooth-Durchreiche ist an diesem Display aus' };
+        }
+        if (this.proben.has(id)) {
+            return { ok: false, text: 'Bluetooth-Probe läuft schon' };
+        }
+        const ergebnis = new Promise<BleProbeErgebnis | undefined>(fertig => {
+            const frist = setTimeout(() => fertig(undefined), 90_000);
+            this.proben.set(id, { fertig, frist });
+        });
+        try {
+            const r = await this.befehl(id, { bleProbe: auftrag });
+            if (!r.ok) {
+                return { ok: false, text: r.text };
+            }
+            const e = await ergebnis;
+            return e ? { ok: e.ok, text: e.text, ergebnis: e } : { ok: false, text: 'keine Antwort' };
+        } finally {
+            clearTimeout(this.proben.get(id)?.frist);
+            this.proben.delete(id);
+        }
+    }
+
     public nachricht(id: string, n: VomDisplay): void {
         const d = this.displays.get(id);
         if (!d) {
@@ -318,6 +370,18 @@ export class Verteiler {
             case 'bleSuche':
                 this.suchen.get(id)?.fertig(n.geraete);
                 break;
+            case 'bleProbe': {
+                const { t: _t, ...e } = n;
+                this.proben.get(id)?.fertig(e);
+                break;
+            }
+            case 'bleGeraete':
+            case 'bleVerbunden':
+            case 'bleGesendet':
+            case 'bleEmpfang':
+            case 'bleGetrennt':
+                this.o.durchreiche?.nachricht(id, n);
+                break;
         }
     }
 
@@ -333,6 +397,11 @@ export class Verteiler {
             s.fertig(undefined);
         }
         this.suchen.clear();
+        for (const p of this.proben.values()) {
+            clearTimeout(p.frist);
+            p.fertig(undefined);
+        }
+        this.proben.clear();
     }
 
     private async aufbau(id: string, d: Display): Promise<void> {
@@ -391,6 +460,7 @@ export class Verteiler {
                     autoHelligkeit: a.kameraSensor && a.autoHelligkeit,
                     geraeusch: a.geraeusch,
                     ble: a.ble,
+                    bleDurchreiche: a.ble && a.bleDurchreiche,
                 },
             },
         };

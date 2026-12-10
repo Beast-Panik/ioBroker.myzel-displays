@@ -41,7 +41,21 @@ var import_kern = require("../basis/kern");
 var import_kodierung = require("../basis/kodierung");
 var import_schema = require("../basis/schema");
 var import_anmeldetypen = require("./anmeldetypen");
-const NACH_ANMELDUNG = /* @__PURE__ */ new Set(["ereignis", "messwerte", "hole", "update", "quittung", "ble", "bleSuche"]);
+const NACH_ANMELDUNG = /* @__PURE__ */ new Set([
+  "ereignis",
+  "messwerte",
+  "hole",
+  "update",
+  "quittung",
+  "ble",
+  "bleSuche",
+  "bleProbe",
+  "bleGeraete",
+  "bleVerbunden",
+  "bleGesendet",
+  "bleEmpfang",
+  "bleGetrennt"
+]);
 const displayPruefer = (versionen = import_anmeldetypen.VERSIONEN) => new import_schema.Nachrichtenpruefer(import_display_an_adapter_schema.default, [import_gemeinsam_schema.default], versionen);
 const adapterPruefer = (versionen = import_anmeldetypen.VERSIONEN) => new import_schema.Nachrichtenpruefer(import_adapter_an_display_schema.default, [import_gemeinsam_schema.default], versionen);
 class Dienst {

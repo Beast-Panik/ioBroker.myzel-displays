@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.10",
+        "version": "0.1.11",
         "news": {
+            "0.1.11": {
+                "en": "Bluetooth pass-through for label printers: other adapters (such as needalabel) can talk to BLE printers through a Tab5. Tab5 firmware 0.10.18",
+                "de": "Bluetooth-Durchreiche für Etikettendrucker: Andere Adapter (etwa needalabel) können über ein Tab5 mit BLE-Druckern sprechen. Tab5-Firmware 0.10.18"
+            },
             "0.1.10": {
                 "en": "New adapter icon: a node feeding three displays through mycelium threads",
                 "de": "Neues Adaptersymbol: ein Knoten, der über Myzelfäden drei Displays speist"
@@ -137,7 +141,9 @@
         ],
         "abfallKalender": [],
         "abfallTonnen": [],
-        "bleNamen": []
+        "bleNamen": [],
+        "bleDurchreicheInstanzen": "",
+        "bleDurchreicheNamen": "S1-, B1-"
     },
     "objects": [],
     "instanceObjects": [

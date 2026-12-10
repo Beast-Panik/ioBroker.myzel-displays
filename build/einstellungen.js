@@ -92,6 +92,8 @@ const schema = {
         }
       }
     },
+    bleDurchreicheInstanzen: { type: "string", maxLength: 200 },
+    bleDurchreicheNamen: { type: "string", maxLength: 120 },
     sender: {
       type: "array",
       maxItems: 10,

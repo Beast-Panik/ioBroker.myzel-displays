@@ -23,6 +23,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 var utils = __toESM(require("@iobroker/adapter-core"));
 var import_node_path = require("node:path");
+var import_adapter_an_display_schema = __toESM(require("../protokoll/v1/adapter-an-display.schema.json"));
 var import_gemeinsam_schema = __toESM(require("../protokoll/v1/gemeinsam.schema.json"));
 var import_geraete = require("./admin/geraete");
 var import_heimnetz = require("./basis/heimnetz");
@@ -36,6 +37,7 @@ var import_steuerung = require("./displays/steuerung");
 var import_einstellungen = require("./einstellungen");
 var import_mitgeliefert = require("./firmware/mitgeliefert");
 var import_verteilung = require("./firmware/verteilung");
+var import_durchreiche = require("./inhalte/durchreiche");
 var import_einstellungen2 = require("./inhalte/einstellungen");
 var import_verteiler = require("./inhalte/verteiler");
 var import_iobroker_daten = require("./iobroker-daten");
@@ -47,10 +49,15 @@ var import_vorschau = require("./admin/vorschau");
 const PRODUKT = "myzel-displays";
 const IDENTITAET = "identitaet";
 const pruefeAdapterId = (0, import_schema.erstellePruefer)({ $ref: `${import_gemeinsam_schema.default.$id}#/$defs/adapterId` }, [import_gemeinsam_schema.default]);
+const pruefeProbe = (0, import_schema.erstellePruefer)({ $ref: `${import_adapter_an_display_schema.default.$id}#/$defs/befehl/properties/bleProbe` }, [
+  import_gemeinsam_schema.default,
+  import_adapter_an_display_schema.default
+]);
 class MyzelDisplays extends utils.Adapter {
   server;
   betrieb;
   verteiler;
+  durchreiche;
   quellen;
   ble;
   beendet = false;
@@ -84,6 +91,14 @@ class MyzelDisplays extends utils.Adapter {
     }
     if (obj.command === "bleNamen") {
       void this.bleNachricht(obj);
+      return;
+    }
+    if (obj.command === "bleProbe") {
+      void this.probeNachricht(obj);
+      return;
+    }
+    if (["bleDisplays", "bleGeraete", "bleVerbinden", "bleSenden", "bleTrennen"].includes(obj.command)) {
+      void this.durchreicheNachricht(obj);
       return;
     }
     if (obj.command === "vorschau" && obj.callback) {
@@ -189,7 +204,25 @@ class MyzelDisplays extends utils.Adapter {
       ble: (id, geraete) => void ble.melde(id, geraete).catch((e) => this.log.warn(`Bluetooth: ${String(e)}`)),
       ereignis: (id, inhalt, setze) => void ablage.schreibeWerte(id, {
         "ereignisse.letztes": JSON.stringify({ inhalt, ...setze, ts: Date.now() })
-      })
+      }),
+      durchreiche: {
+        nachricht: (id, n) => {
+          var _a2;
+          return (_a2 = this.durchreiche) == null ? void 0 : _a2.nachricht(id, n);
+        },
+        displayGetrennt: (id) => {
+          var _a2;
+          return (_a2 = this.durchreiche) == null ? void 0 : _a2.displayGetrennt(id);
+        }
+      }
+    });
+    this.durchreiche = new import_durchreiche.Durchreiche({
+      befehl: (id, b) => verteiler.befehl(id, b),
+      anzeige: (id) => verteiler.anzeige(id),
+      verbunden: () => verteiler.verbundene(),
+      melde: (instanz, befehl, n) => this.sendTo(instanz, befehl, n),
+      freigaben: () => this.freigaben(),
+      log: this.log
     });
     this.quellen = quellen;
     this.verteiler = verteiler;
@@ -420,6 +453,72 @@ class MyzelDisplays extends utils.Adapter {
     }
   }
   // Knopf in den Instanzeinstellungen: Tabelle der Bluetooth-Namen mit allen bekannten Sensoren füllen
+  // Bluetooth-Probe (KONZEPT-DISPLAYS.md 15.2): sendTo('myzel-displays.0', 'bleProbe', { display, name, daten, … })
+  async probeNachricht(obj) {
+    var _a;
+    const antwort = (a) => {
+      if (obj.callback) {
+        this.sendTo(obj.from, obj.command, a, obj.callback);
+      }
+    };
+    const m = typeof obj.message === "object" && obj.message !== null ? obj.message : {};
+    const { display, ...auftrag } = m;
+    if (!this.verteiler) {
+      antwort({ ok: false, text: "Der Adapter l\xE4uft nicht, erst die Einstellungen pr\xFCfen" });
+      return;
+    }
+    if (typeof display !== "string" || !display) {
+      antwort({ ok: false, text: "display fehlt" });
+      return;
+    }
+    if (typeof auftrag.name === "string" && !this.freigaben().namen.some((n) => auftrag.name.startsWith(n))) {
+      antwort({ ok: false, text: "Namensanfang nicht freigegeben (Einstellungen, Reiter Bluetooth)" });
+      return;
+    }
+    const fehler = pruefeProbe(auftrag);
+    if (fehler.length > 0) {
+      const text = `Auftrag ung\xFCltig: ${fehler.join("; ").slice(0, 300)}`;
+      this.log.warn(`Bluetooth-Probe ${display}: ${text}`);
+      antwort({ ok: false, text });
+      return;
+    }
+    try {
+      const r = await this.verteiler.bleProbe(display, auftrag);
+      const e = r.ergebnis;
+      const werte = e ? `, MTU ${e.mtu}, Suche ${e.ms.suche} ms, Verbinden ${e.ms.verbinden} ms, Senden ${e.ms.senden} ms f\xFCr ${e.bytes} Bytes, ${e.meldungen.length} Meldungen, intern frei ${e.intern.vorher} (tiefstens ${e.intern.tief})` : "";
+      this.log.info(`Bluetooth-Probe ${display}: ${(_a = r.text) != null ? _a : r.ok ? "fertig" : "abgelehnt"}${werte}`);
+      if (e) {
+        const { name: _name, ...ohneName } = e;
+        this.log.info(`Bluetooth-Probe ${display}, Einzelheiten: ${JSON.stringify(ohneName)}`);
+      }
+      antwort(r);
+    } catch (e) {
+      antwort({ ok: false, text: e.message });
+    }
+  }
+  freigaben() {
+    var _a, _b;
+    return {
+      instanzen: (0, import_durchreiche.instanzen)((_a = this.config.bleDurchreicheInstanzen) != null ? _a : ""),
+      namen: (0, import_durchreiche.namensanfaenge)((_b = this.config.bleDurchreicheNamen) != null ? _b : "")
+    };
+  }
+  // Bluetooth-Durchreiche (KONZEPT-DISPLAYS.md 15.3): bleDisplays, bleGeraete, bleVerbinden, bleSenden, bleTrennen
+  async durchreicheNachricht(obj) {
+    let a;
+    if (!this.durchreiche) {
+      a = { ok: false, text: "Der Adapter l\xE4uft nicht, erst die Einstellungen pr\xFCfen" };
+    } else {
+      try {
+        a = await this.durchreiche.anfrage(obj.from, obj.command, obj.message);
+      } catch (e) {
+        a = { ok: false, text: e.message };
+      }
+    }
+    if (obj.callback) {
+      this.sendTo(obj.from, obj.command, a, obj.callback);
+    }
+  }
   async bleNachricht(obj) {
     const antwort = (a) => {
       if (obj.callback) {
@@ -551,13 +650,14 @@ class MyzelDisplays extends utils.Adapter {
     return gespeichert;
   }
   onUnload(callback) {
-    var _a, _b, _c, _d;
+    var _a, _b, _c, _d, _e;
     try {
       this.beendet = true;
       (_a = this.quellen) == null ? void 0 : _a.beende();
-      (_b = this.verteiler) == null ? void 0 : _b.beende();
+      (_b = this.durchreiche) == null ? void 0 : _b.beende();
+      (_c = this.verteiler) == null ? void 0 : _c.beende();
       void this.setState("info.connection", false, true);
-      ((_d = (_c = this.server) == null ? void 0 : _c.beende()) != null ? _d : Promise.resolve()).catch((fehler) => this.log.error(`Fehler beim Beenden: ${fehler.message}`)).finally(callback);
+      ((_e = (_d = this.server) == null ? void 0 : _d.beende()) != null ? _e : Promise.resolve()).catch((fehler) => this.log.error(`Fehler beim Beenden: ${fehler.message}`)).finally(callback);
     } catch (error) {
       this.log.error(`Fehler beim Beenden: ${error.message}`);
       callback();

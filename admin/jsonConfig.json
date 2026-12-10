@@ -292,6 +292,36 @@
                             "disabled": true
                         }
                     ]
+                },
+                "_durchreiche": {
+                    "type": "header",
+                    "text": "Bluetooth pass-through",
+                    "size": 4,
+                    "newLine": true
+                },
+                "_durchreicheHinweis": {
+                    "type": "staticText",
+                    "text": "Bluetooth pass-through help",
+                    "xs": 12
+                },
+                "bleDurchreicheInstanzen": {
+                    "type": "text",
+                    "label": "Allowed instances",
+                    "help": "Allowed instances help",
+                    "maxLength": 200,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "newLine": true
+                },
+                "bleDurchreicheNamen": {
+                    "type": "text",
+                    "label": "Allowed name prefixes",
+                    "help": "Allowed name prefixes help",
+                    "maxLength": 120,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4
                 }
             }
         }

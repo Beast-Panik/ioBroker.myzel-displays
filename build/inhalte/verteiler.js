@@ -46,6 +46,8 @@ class Verteiler {
   displays = /* @__PURE__ */ new Map();
   // laufende Bluetooth-Suchen je Display: Abschluss und Frist
   suchen = /* @__PURE__ */ new Map();
+  // laufende Bluetooth-Proben je Display
+  proben = /* @__PURE__ */ new Map();
   zustaende = /* @__PURE__ */ new Map();
   infos = /* @__PURE__ */ new Map();
   abonniert = /* @__PURE__ */ new Set();
@@ -70,6 +72,7 @@ class Verteiler {
     await this.aufbau(id, d);
   }
   getrennt(id, ziel) {
+    var _a;
     const d = this.displays.get(id);
     if ((d == null ? void 0 : d.ziel) !== ziel) {
       return;
@@ -81,6 +84,7 @@ class Verteiler {
       fertig(false, "Display getrennt");
     }
     this.displays.delete(id);
+    (_a = this.o.durchreiche) == null ? void 0 : _a.displayGetrennt(id);
     void this.abosAbgleichen();
   }
   async einstellungenGeaendert(id) {
@@ -156,6 +160,14 @@ class Verteiler {
     }
     return [...ids];
   }
+  // Anzeigeeinstellungen eines verbundenen Displays
+  anzeige(id) {
+    var _a;
+    return (_a = this.displays.get(id)) == null ? void 0 : _a.e.anzeige;
+  }
+  verbundene() {
+    return [...this.displays.keys()];
+  }
   // Befehl an ein verbundenes Display; mit Rückmeldung, sobald es quittiert (höchstens 10 s)
   befehl(id, b) {
     const d = this.displays.get(id);
@@ -205,8 +217,41 @@ class Verteiler {
       this.suchen.delete(id);
     }
   }
+  // Bluetooth-Probe (KONZEPT-DISPLAYS.md 15.2): ein Ablauf als GATT-Client, nur mit eingeschaltetem Proxy. Das Display
+  // bricht nach 30 s ab; die Frist hier deckt dazu langsame GATT-Abfragen und das Trennen.
+  async bleProbe(id, auftrag) {
+    var _a;
+    const d = this.displays.get(id);
+    if (!d) {
+      return { ok: false, text: "Display nicht verbunden" };
+    }
+    if (!d.e.anzeige.ble) {
+      return { ok: false, text: "Bluetooth-Proxy ist aus" };
+    }
+    if (!d.e.anzeige.bleDurchreiche) {
+      return { ok: false, text: "Bluetooth-Durchreiche ist an diesem Display aus" };
+    }
+    if (this.proben.has(id)) {
+      return { ok: false, text: "Bluetooth-Probe l\xE4uft schon" };
+    }
+    const ergebnis = new Promise((fertig) => {
+      const frist = setTimeout(() => fertig(void 0), 9e4);
+      this.proben.set(id, { fertig, frist });
+    });
+    try {
+      const r = await this.befehl(id, { bleProbe: auftrag });
+      if (!r.ok) {
+        return { ok: false, text: r.text };
+      }
+      const e = await ergebnis;
+      return e ? { ok: e.ok, text: e.text, ergebnis: e } : { ok: false, text: "keine Antwort" };
+    } finally {
+      clearTimeout((_a = this.proben.get(id)) == null ? void 0 : _a.frist);
+      this.proben.delete(id);
+    }
+  }
   nachricht(id, n) {
-    var _a, _b, _c, _d, _e, _f;
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     const d = this.displays.get(id);
     if (!d) {
       return;
@@ -233,6 +278,18 @@ class Verteiler {
       case "bleSuche":
         (_f = this.suchen.get(id)) == null ? void 0 : _f.fertig(n.geraete);
         break;
+      case "bleProbe": {
+        const { t: _t, ...e } = n;
+        (_g = this.proben.get(id)) == null ? void 0 : _g.fertig(e);
+        break;
+      }
+      case "bleGeraete":
+      case "bleVerbunden":
+      case "bleGesendet":
+      case "bleEmpfang":
+      case "bleGetrennt":
+        (_h = this.o.durchreiche) == null ? void 0 : _h.nachricht(id, n);
+        break;
     }
   }
   beende() {
@@ -247,6 +304,11 @@ class Verteiler {
       s.fertig(void 0);
     }
     this.suchen.clear();
+    for (const p of this.proben.values()) {
+      clearTimeout(p.frist);
+      p.fertig(void 0);
+    }
+    this.proben.clear();
   }
   async aufbau(id, d) {
     var _a;
@@ -302,7 +364,8 @@ class Verteiler {
           anwesenheitWeckt: a.kameraSensor && a.anwesenheitWeckt,
           autoHelligkeit: a.kameraSensor && a.autoHelligkeit,
           geraeusch: a.geraeusch,
-          ble: a.ble
+          ble: a.ble,
+          bleDurchreiche: a.ble && a.bleDurchreiche
         }
       }
     };

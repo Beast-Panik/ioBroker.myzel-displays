@@ -386,6 +386,7 @@ describe('Verteiler', () => {
             autoHelligkeit: false,
             geraeusch: false,
             ble: true,
+            bleDurchreiche: false,
         });
         await warte(20);
         expect(daten.abonniert.has('hm.0.flur.bewegung')).to.equal(true);
@@ -691,5 +692,92 @@ describe('Bluetooth-Suche', () => {
             'm.0',
         );
         expect(t.hinweis.de).to.include('länger suchen');
+    });
+});
+
+describe('Bluetooth-Probe', () => {
+    const auftrag = { name: 'S1-', daten: ['EBQAAA'], warten_ms: 1500 };
+    const ergebnis = {
+        t: 'bleProbe' as const,
+        ok: true,
+        text: 'fertig',
+        name: 'S1-TEST',
+        rssi: -61,
+        mtu: 247,
+        ms: { suche: 820, verbinden: 640, dienste: 310, senden: 4, gesamt: 3400 },
+        bytes: 4,
+        dienst: '0000ffe0-0000-1000-8000-00805f9b34fb',
+        schreiben: '0000ffe1-0000-1000-8000-00805f9b34fb',
+        melden: '0000ffe1-0000-1000-8000-00805f9b34fb',
+        meldungenAn: true,
+        meldungen: ['AQID'],
+        intern: { vorher: 140_000, tief: 118_000 },
+        radio: false,
+    };
+
+    it('schickt den Befehl nach Schema, wartet auf das Ergebnis und gibt es ohne t zurück', async () => {
+        const e = vorgabe();
+        e.anzeige.ble = true;
+        e.anzeige.bleDurchreiche = true;
+        const { v, gesendet, ziel } = aufbau(e);
+        await v.angemeldet('tab5-e30d86', ziel);
+        const probe = v.bleProbe('tab5-e30d86', auftrag);
+        await new Promise(r => setImmediate(r));
+        const b = gesendet.at(-1) as { t: string; n: number };
+        expect(b).to.deep.equal({ t: 'befehl', n: b.n, bleProbe: auftrag });
+        expect(pruefer.pruefe(b)).to.deep.equal([]);
+        expect(await v.bleProbe('tab5-e30d86', auftrag)).to.deep.include({
+            ok: false,
+            text: 'Bluetooth-Probe läuft schon',
+        });
+        v.nachricht('tab5-e30d86', { t: 'quittung', n: b.n, ok: true });
+        await new Promise(r => setImmediate(r));
+        expect(displayPruefer().pruefe(ergebnis)).to.deep.equal([]);
+        v.nachricht('tab5-e30d86', ergebnis);
+        const { t: _t, ...ohneT } = ergebnis;
+        expect(await probe).to.deep.equal({ ok: true, text: 'fertig', ergebnis: ohneT });
+        // abgelehnt vom Display
+        const zweite = v.bleProbe('tab5-e30d86', auftrag);
+        await new Promise(r => setImmediate(r));
+        const b2 = gesendet.at(-1) as { n: number };
+        v.nachricht('tab5-e30d86', { t: 'quittung', n: b2.n, ok: false, text: 'Bluetooth ist belegt' });
+        expect(await zweite).to.deep.equal({ ok: false, text: 'Bluetooth ist belegt' });
+        v.beende();
+    });
+
+    it('nur mit eingeschaltetem Proxy und nur bei verbundenen Displays', async () => {
+        const { v, ziel } = aufbau(vorgabe());
+        await v.angemeldet('tab5-e30d86', ziel);
+        expect(await v.bleProbe('tab5-e30d86', auftrag)).to.deep.equal({ ok: false, text: 'Bluetooth-Proxy ist aus' });
+        expect(await v.bleProbe('fremd-000000', auftrag)).to.deep.include({ ok: false });
+        v.beende();
+        const e = vorgabe();
+        e.anzeige.ble = true;
+        const b = aufbau(e);
+        await b.v.angemeldet('tab5-e30d86', b.ziel);
+        expect(await b.v.bleProbe('tab5-e30d86', auftrag)).to.deep.equal({
+            ok: false,
+            text: 'Bluetooth-Durchreiche ist an diesem Display aus',
+        });
+        b.v.beende();
+    });
+
+    it('Schema: Aufträge ohne Adressen, Grenzen für Blöcke und Ergebnis', () => {
+        const befehl = (p: object): object => ({ t: 'befehl', n: 1, bleProbe: p });
+        expect(pruefer.pruefe(befehl({ name: 'S1-' }))).to.deep.equal([]);
+        expect(pruefer.pruefe(befehl({ name: 'S1-', bevorzugt: [{ dienst: 'ffe0', merkmal: 'ffe1' }] }))).to.deep.equal(
+            [],
+        );
+        expect(pruefer.pruefe(befehl({ name: '' }))).to.not.deep.equal([]);
+        expect(pruefer.pruefe(befehl({ name: 'S1-', mac: 'aabbccddeeff' }))).to.not.deep.equal([]);
+        expect(pruefer.pruefe(befehl({ name: 'S1-', daten: ['A'.repeat(684)] }))).to.not.deep.equal([]);
+        expect(pruefer.pruefe(befehl({ name: 'S1-', daten: Array(9).fill('AQID') }))).to.not.deep.equal([]);
+        expect(pruefer.pruefe(befehl({ name: 'S1-', daten: ['AQ=='] }))).to.not.deep.equal([]);
+        expect(pruefer.pruefe(befehl({ name: 'S1-', warten_ms: 5001 }))).to.not.deep.equal([]);
+        expect(pruefer.pruefe(befehl({ name: 'S1-', dienst: 'kein-uuid' }))).to.not.deep.equal([]);
+        const p = displayPruefer();
+        expect(p.pruefe({ ...ergebnis, mac: 'aabbccddeeff' })).to.not.deep.equal([]);
+        expect(p.pruefe({ ...ergebnis, meldungen: Array(17).fill('AQID') })).to.not.deep.equal([]);
+        expect(p.pruefe({ ...ergebnis, bytes: 4097 })).to.not.deep.equal([]);
     });
 });

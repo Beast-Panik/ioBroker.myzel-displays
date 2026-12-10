@@ -78,6 +78,8 @@ export interface Anzeigeeinstellungen {
     autoHelligkeit: boolean;
     geraeusch: boolean;
     ble: boolean;
+    // Bluetooth-Durchreiche für Etikettendrucker (KONZEPT-DISPLAYS.md 15.3); nur mit ble, Vorgabe aus
+    bleDurchreiche: boolean;
 }
 
 export interface DisplayEinstellungen {
@@ -149,6 +151,7 @@ export function vorgabe(): DisplayEinstellungen {
             autoHelligkeit: false,
             geraeusch: false,
             ble: false,
+            bleDurchreiche: false,
         },
     };
 }
@@ -230,6 +233,7 @@ export function einstellungenAus(w: unknown): DisplayEinstellungen {
             autoHelligkeit: jaNein(a.autoHelligkeit, v.anzeige.autoHelligkeit),
             geraeusch: jaNein(a.geraeusch, v.anzeige.geraeusch),
             ble: jaNein(a.ble, v.anzeige.ble),
+            bleDurchreiche: jaNein(a.bleDurchreiche, v.anzeige.bleDurchreiche),
         },
     };
 }

@@ -24,7 +24,21 @@ export interface Sitzungsziel {
 }
 
 // Nachrichten, die nach der Anmeldung erlaubt sind
-const NACH_ANMELDUNG = new Set(['ereignis', 'messwerte', 'hole', 'update', 'quittung', 'ble', 'bleSuche']);
+const NACH_ANMELDUNG = new Set([
+    'ereignis',
+    'messwerte',
+    'hole',
+    'update',
+    'quittung',
+    'ble',
+    'bleSuche',
+    'bleProbe',
+    'bleGeraete',
+    'bleVerbunden',
+    'bleGesendet',
+    'bleEmpfang',
+    'bleGetrennt',
+]);
 
 export const displayPruefer = (versionen: number[] = VERSIONEN): Nachrichtenpruefer =>
     new Nachrichtenpruefer(displayAnAdapter, [gemeinsam], versionen);

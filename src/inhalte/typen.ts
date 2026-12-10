@@ -202,6 +202,8 @@ export interface Anzeige {
         autoHelligkeit?: boolean;
         geraeusch?: boolean;
         ble?: boolean;
+        // Bluetooth-Durchreiche für Etikettendrucker; nur mit ble
+        bleDurchreiche?: boolean;
     };
 }
 
@@ -229,6 +231,65 @@ export interface Befehl {
     update?: { version: string; groesse: number; sha256: string };
     // Bluetooth-Sensoren so viele Sekunden suchen; ab Tab5 0.10.13
     bleSuche?: number;
+    // Bluetooth-Probe (KONZEPT-DISPLAYS.md 15.2); Ergebnis als bleProbe
+    bleProbe?: BleProbeAuftrag;
+    // Bluetooth-Durchreiche (KONZEPT-DISPLAYS.md 15.3)
+    bleGeraete?: { namen: string[]; sek?: number };
+    bleVerbinden?: { kanal: number; name: string; abstand_ms?: number } & BleMerkmalwahl;
+    bleSenden?: { kanal: number; nr: number; daten: string };
+    bleTrennen?: { kanal: number };
+}
+
+// Wahl der Merkmale: ausdrücklich, sonst das erste vorhandene aus bevorzugt, sonst Regel 2
+export interface BleMerkmalwahl {
+    dienst?: string;
+    schreiben?: string;
+    melden?: string;
+    bevorzugt?: { dienst: string; merkmal: string }[];
+}
+
+export interface BleVerbunden {
+    kanal: number;
+    ok: boolean;
+    text: string;
+    mtu?: number;
+    dienst?: string;
+    schreiben?: string;
+    melden?: string;
+    meldungenAn?: boolean;
+    gefunden?: string;
+}
+
+// Auftrag der Bluetooth-Probe: Gerät per Namensanfang, Datenblöcke in base64url (je höchstens 512 Bytes)
+export interface BleProbeAuftrag {
+    name: string;
+    dienst?: string;
+    schreiben?: string;
+    melden?: string;
+    bevorzugt?: { dienst: string; merkmal: string }[];
+    daten?: string[];
+    warten_ms?: number;
+    abstand_ms?: number;
+}
+
+// Ergebnis der Bluetooth-Probe; ohne Adresse des Geräts
+export interface BleProbeErgebnis {
+    ok: boolean;
+    text: string;
+    name?: string;
+    rssi?: number;
+    mtu: number;
+    ms: { suche: number; verbinden: number; dienste: number; senden: number; gesamt: number };
+    bytes: number;
+    dienst?: string;
+    schreiben?: string;
+    melden?: string;
+    meldungenAn?: boolean;
+    meldungen: string[];
+    meldungenVerworfen?: number;
+    gefunden?: string;
+    intern: { vorher: number; tief: number };
+    radio: boolean;
 }
 
 // Vom Display nach der Anmeldung
@@ -320,6 +381,12 @@ export type VomDisplay =
     | Ereignis
     | { t: 'ble'; geraete: BleGeraet[] }
     | { t: 'bleSuche'; sek: number; geraete: BleFund[] }
+    | ({ t: 'bleProbe' } & BleProbeErgebnis)
+    | { t: 'bleGeraete'; geraete: { name: string; rssi: number }[]; text?: string }
+    | ({ t: 'bleVerbunden' } & BleVerbunden)
+    | { t: 'bleGesendet'; kanal: number; nr: number; ok: boolean; text: string; bytes: number }
+    | { t: 'bleEmpfang'; kanal: number; daten: string[] }
+    | { t: 'bleGetrennt'; kanal: number; grund: string; bytes: number }
     | { t: 'messwerte'; werte: DisplayMesswerte }
     | { t: 'hole'; ab: number; laenge: number }
     | { t: 'update'; stand: 'laedt' | 'fertig' | 'fehler'; prozent?: number; text?: string }

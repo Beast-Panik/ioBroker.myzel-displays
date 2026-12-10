@@ -271,6 +271,10 @@
                                 },
                                 "ble": {
                                     "type": "boolean"
+                                },
+                                "bleDurchreiche": {
+                                    "description": "Bluetooth-Durchreiche für Etikettendrucker erlaubt (nur mit ble)",
+                                    "type": "boolean"
                                 }
                             }
                         },
@@ -393,6 +397,192 @@
                     "type": "integer",
                     "minimum": 5,
                     "maximum": 120
+                },
+                "bleProbe": {
+                    "description": "Bluetooth-Probe (KONZEPT-DISPLAYS.md 15.2): Gerät per Namensanfang suchen, verbinden, Datenblöcke schreiben, Meldungen sammeln, trennen; das Ergebnis kommt als bleProbe. Ohne dienst wählt das Display das erste passende Merkmal aus bevorzugt, sonst nach Regel 2.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name"],
+                    "properties": {
+                        "name": {
+                            "description": "Namensanfang des Geräts, etwa S1-",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 20,
+                            "pattern": "^[ -~]+$"
+                        },
+                        "dienst": {
+                            "type": "string",
+                            "pattern": "^([0-9a-fA-F]{4}|[0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "schreiben": {
+                            "type": "string",
+                            "pattern": "^([0-9a-fA-F]{4}|[0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "melden": {
+                            "type": "string",
+                            "pattern": "^([0-9a-fA-F]{4}|[0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "bevorzugt": {
+                            "type": "array",
+                            "maxItems": 4,
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": ["dienst", "merkmal"],
+                                "properties": {
+                                    "dienst": {
+                                        "type": "string",
+                                        "pattern": "^([0-9a-fA-F]{4}|[0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                    },
+                                    "merkmal": {
+                                        "type": "string",
+                                        "pattern": "^([0-9a-fA-F]{4}|[0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                    }
+                                }
+                            }
+                        },
+                        "daten": {
+                            "description": "Datenblöcke in base64url ohne Füllzeichen, je höchstens 512 Bytes",
+                            "type": "array",
+                            "maxItems": 8,
+                            "items": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_-]*$",
+                                "minLength": 2,
+                                "maxLength": 683
+                            }
+                        },
+                        "warten_ms": {
+                            "description": "nach dem Schreiben so lange auf Meldungen warten",
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 5000
+                        },
+                        "abstand_ms": {
+                            "description": "Pause nach jedem Stück",
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 50
+                        }
+                    }
+                },
+                "bleGeraete": {
+                    "description": "Bluetooth-Durchreiche (KONZEPT-DISPLAYS.md 15.3): Geräte mit diesen Namensanfängen suchen; das Ergebnis kommt als bleGeraete",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["namen"],
+                    "properties": {
+                        "namen": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 4,
+                            "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 20,
+                                "pattern": "^[ -~]+$"
+                            }
+                        },
+                        "sek": {
+                            "type": "integer",
+                            "minimum": 2,
+                            "maximum": 10
+                        }
+                    }
+                },
+                "bleVerbinden": {
+                    "description": "Mit einem Gerät aus der letzten Suche (höchstens 120 s alt) verbinden; das Ergebnis kommt als bleVerbunden",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kanal", "name"],
+                    "properties": {
+                        "kanal": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                        },
+                        "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32,
+                            "pattern": "^[ -~]+$"
+                        },
+                        "dienst": {
+                            "type": "string",
+                            "pattern": "^([0-9a-fA-F]{4}|[0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "schreiben": {
+                            "type": "string",
+                            "pattern": "^([0-9a-fA-F]{4}|[0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "melden": {
+                            "type": "string",
+                            "pattern": "^([0-9a-fA-F]{4}|[0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "bevorzugt": {
+                            "type": "array",
+                            "maxItems": 4,
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": ["dienst", "merkmal"],
+                                "properties": {
+                                    "dienst": {
+                                        "type": "string",
+                                        "pattern": "^([0-9a-fA-F]{4}|[0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                    },
+                                    "merkmal": {
+                                        "type": "string",
+                                        "pattern": "^([0-9a-fA-F]{4}|[0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                    }
+                                }
+                            }
+                        },
+                        "abstand_ms": {
+                            "description": "Pause nach jedem geschriebenen Stück in dieser Verbindung",
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 50
+                        }
+                    }
+                },
+                "bleSenden": {
+                    "description": "Daten an das verbundene Gerät schreiben, höchstens 4096 Bytes; das Ergebnis kommt als bleGesendet. Nur eine Sendung zur Zeit.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kanal", "nr", "daten"],
+                    "properties": {
+                        "kanal": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                        },
+                        "nr": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2147483647
+                        },
+                        "daten": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]*$",
+                            "minLength": 2,
+                            "maxLength": 5462
+                        }
+                    }
+                },
+                "bleTrennen": {
+                    "description": "Verbindung trennen; danach kommt bleGetrennt",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kanal"],
+                    "properties": {
+                        "kanal": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                        }
+                    }
                 },
                 "radio": {
                     "type": "object",

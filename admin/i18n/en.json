@@ -40,5 +40,11 @@
     "Load sensors": "Load sensors",
     "MAC address": "MAC address",
     "For example 4C:65:A8:00:00:01": "For example 4C:65:A8:00:00:01",
-    "Last heard": "Last heard (when loaded)"
+    "Last heard": "Last heard (when loaded)",
+    "Bluetooth pass-through": "Bluetooth pass-through for label printers",
+    "Bluetooth pass-through help": "Other adapters (e.g. needalabel) may use Bluetooth LE label printers through a nearby Tab5. The Tab5 only passes bytes and knows no printer protocols; addresses never leave it. Allowed only for the instances listed here, only on displays with pass-through switched on in the display settings, and only for devices with one of the name prefixes.",
+    "Allowed instances": "Allowed instances",
+    "Allowed instances help": "Comma separated, e.g. needalabel.0. Empty: nobody.",
+    "Allowed name prefixes": "Allowed name prefixes",
+    "Allowed name prefixes help": "Comma separated, at most 4, e.g. S1-, B1-"
 }

@@ -414,6 +414,16 @@ export function formular(
             xs: 12,
             newLine: true,
         },
+        bleDurchreiche: {
+            type: 'checkbox',
+            label: t(
+                'Bluetooth-Durchreiche: freigegebene Adapter (etwa needalabel) dürfen über dieses Display Etikettendrucker ansprechen',
+                'Bluetooth pass-through: allowed adapters (e.g. needalabel) may use label printers via this display',
+            ),
+            hidden: '!data.ble',
+            xs: 12,
+            newLine: true,
+        },
         _kamera: { type: 'header', text: t('Kamera (RTSP im Heimnetz)', 'Camera (RTSP)'), size: 5, newLine: true },
         kameraAn: { type: 'checkbox', label: t('Kamerabild per RTSP anbieten', 'Offer camera via RTSP'), xs: 12 },
         kameraBenutzer: {
@@ -588,6 +598,7 @@ export function ausFormular(
             autoHelligkeit: d.autoHelligkeit === true,
             geraeusch: d.geraeusch === true,
             ble: d.ble === true,
+            bleDurchreiche: d.ble === true && d.bleDurchreiche === true,
         },
     };
 }

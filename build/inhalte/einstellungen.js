@@ -106,7 +106,8 @@ function vorgabe() {
       anwesenheitWeckt: true,
       autoHelligkeit: false,
       geraeusch: false,
-      ble: false
+      ble: false,
+      bleDurchreiche: false
     }
   };
 }
@@ -181,7 +182,8 @@ function einstellungenAus(w) {
       anwesenheitWeckt: jaNein(a.anwesenheitWeckt, v.anzeige.anwesenheitWeckt),
       autoHelligkeit: jaNein(a.autoHelligkeit, v.anzeige.autoHelligkeit),
       geraeusch: jaNein(a.geraeusch, v.anzeige.geraeusch),
-      ble: jaNein(a.ble, v.anzeige.ble)
+      ble: jaNein(a.ble, v.anzeige.ble),
+      bleDurchreiche: jaNein(a.bleDurchreiche, v.anzeige.bleDurchreiche)
     }
   };
 }
