@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.8",
+        "version": "0.1.9",
         "news": {
+            "0.1.9": {
+                "en": "Tab5 firmware 0.10.17: no more restarts with the camera switched on; as a sensor the camera runs at 5 frames per second",
+                "de": "Tab5-Firmware 0.10.17: Keine Neustarts mehr bei eingeschalteter Kamera; als Sensor läuft die Kamera mit 5 Bildern pro Sekunde"
+            },
             "0.1.8": {
                 "en": "Tab5 firmware 0.10.16: the default place is now the made-up Musterstadt; tests and tools use it as well",
                 "de": "Tab5-Firmware 0.10.16: Der voreingestellte Ort ist jetzt das erfundene Musterstadt; Tests und Werkzeuge nutzen es ebenso"
