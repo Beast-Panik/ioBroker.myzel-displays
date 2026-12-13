@@ -6,7 +6,7 @@ import { Firmwareverteilung } from '../firmware/verteilung';
 import type { Abrufer } from './abruf';
 import { holeKatalog, holeTafel, mittelAus } from './livehub';
 import { bereinige, leseFeed } from './rss';
-import { himmelAus, holeWetter } from './wetter';
+import { himmelAus, holeWetter, holeWetterMitTagen, tageBeschriften, tagesHimmel } from './wetter';
 
 const pruefer = adapterPruefer();
 const pruefeInhalt = (inhalt: unknown): void => {
@@ -55,6 +55,62 @@ describe('Wetter von Bright Sky', () => {
         expect(w.stunden[0].z * 1000).to.equal(Date.parse('2026-12-09T10:00:00+01:00'));
         expect(w.stunden).to.have.length(48);
         pruefeInhalt(w);
+    });
+
+    it('rechnet Wetter heute bis übermorgen für die Laufschrift', async () => {
+        const jetzt = Date.parse('2026-12-09T10:20:00+01:00');
+        const urls: string[] = [];
+        const stunden = Array.from({ length: 73 }, (_, h) => ({
+            timestamp: new Date(Date.parse('2026-12-09T00:00:00+01:00') + h * 3_600_000).toISOString(),
+            temperature: h < 24 ? 2 + (h % 12) : h < 48 ? -3 + (h % 5) : 8,
+            // heute nachts um 5 Uhr 99 % (vorbei), morgen zwei Regenstunden am Tag, übermorgen trocken
+            precipitation_probability: h === 5 ? 99 : h === 20 ? 80 : 10,
+            icon: h === 5 || h === 34 || h === 35 ? 'rain' : h >= 48 ? 'clear-day' : 'cloudy',
+            condition: h === 34 || h === 35 ? 'rain' : 'dry',
+        }));
+        const holen = abruf({
+            current_weather: { weather: { temperature: 6.63, icon: 'cloudy', condition: 'dry' } },
+            '/weather?': { weather: stunden },
+        });
+        const r = await holeWetterMitTagen(
+            url => {
+                urls.push(url);
+                return holen(url);
+            },
+            { name: 'Musterstadt', lat: 51.16, lon: 10.45 },
+            'Europe/Berlin',
+            jetzt,
+        );
+        expect(urls[1]).to.include('date=2026-12-09&last_date=2026-12-12');
+        expect(r.tage).to.deep.equal([
+            { datum: '2026-12-09', name: 'Heute', max: 13, min: 2, regen: 80, h: 'bewoelkt' },
+            { datum: '2026-12-10', name: 'Morgen', max: 1, min: -3, regen: 10, h: 'regen' },
+            { datum: '2026-12-11', name: 'Übermorgen', max: 8, min: 8, regen: 10, h: 'klar' },
+        ]);
+        expect(r.wetter).to.deep.include({ max: 13, min: 2, regen: 80 });
+        pruefeInhalt(r.wetter);
+    });
+
+    it('wählt das Tagessymbol und beschriftet nach Mitternacht neu', () => {
+        expect(tagesHimmel(['klar', 'klar', 'regen', 'heiter'])).to.equal('klar');
+        expect(tagesHimmel(['klar', 'regen', 'regen', 'heiter'])).to.equal('regen');
+        expect(tagesHimmel(['bewoelkt', 'gewitter', 'bewoelkt'])).to.equal('gewitter');
+        expect(tagesHimmel(['schnee', 'regen', 'schnee', 'klar'])).to.equal('schnee');
+        expect(tagesHimmel(['heiter', 'bewoelkt'])).to.equal('bewoelkt');
+        expect(tagesHimmel([])).to.equal('unbekannt');
+        const tage = ['2026-12-09', '2026-12-10', '2026-12-11'].map(datum => ({
+            datum,
+            name: '',
+            max: 1,
+            min: 0,
+            regen: null,
+            h: 'klar' as const,
+        }));
+        expect(tageBeschriften(tage, '2026-12-10').map(t => [t.datum, t.name])).to.deep.equal([
+            ['2026-12-10', 'Heute'],
+            ['2026-12-11', 'Morgen'],
+        ]);
+        expect(tageBeschriften(tage, '2026-12-12')).to.deep.equal([]);
     });
 });
 

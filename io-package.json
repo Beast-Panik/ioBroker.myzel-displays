@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.13",
+        "version": "0.1.14",
         "news": {
+            "0.1.14": {
+                "en": "The ticker in the top bar can show news, the weather from today to the day after tomorrow with symbols, or both (Tab5 firmware 0.10.21)",
+                "de": "Die Laufschrift in der oberen Zeile zeigt wahlweise Nachrichten, das Wetter von heute bis übermorgen mit Symbolen oder beides (Tab5-Firmware 0.10.21)"
+            },
             "0.1.13": {
                 "en": "Tab5 firmware 0.10.20: a double tap on an empty spot switches the screen off like at night, a single tap wakes it",
                 "de": "Tab5-Firmware 0.10.20: Ein Doppeltipp auf eine freie Stelle schaltet den Bildschirm aus wie nachts, ein Tipp weckt ihn"

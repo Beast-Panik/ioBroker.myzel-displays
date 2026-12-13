@@ -82,9 +82,14 @@ export interface Anzeigeeinstellungen {
     bleDurchreiche: boolean;
 }
 
+// Was die Laufschrift in der oberen Zeile zeigt
+export const LAUFSCHRIFT_QUELLEN = ['nachrichten', 'wetter', 'beides'] as const;
+export type Laufschriftquelle = (typeof LAUFSCHRIFT_QUELLEN)[number];
+
 export interface DisplayEinstellungen {
     start: Quelle[];
     ticker: boolean;
+    tickerQuelle: Laufschriftquelle;
     seitentitel: string[];
     kacheln: Kachel[];
     anzeige: Anzeigeeinstellungen;
@@ -127,6 +132,7 @@ export function vorgabe(): DisplayEinstellungen {
             return q;
         }),
         ticker: true,
+        tickerQuelle: 'nachrichten',
         seitentitel: [],
         kacheln: [],
         anzeige: {
@@ -199,6 +205,7 @@ export function einstellungenAus(w: unknown): DisplayEinstellungen {
     return {
         start: v.start.map((q, i) => (i < start.length ? quelleAus(start[i], q) : q)),
         ticker: jaNein(o.ticker, v.ticker),
+        tickerQuelle: LAUFSCHRIFT_QUELLEN.find(q => q === o.tickerQuelle) ?? v.tickerQuelle,
         seitentitel: (Array.isArray(o.seitentitel) ? o.seitentitel : []).slice(0, SEITEN_MAX).map(t => text(t, 40)),
         kacheln: kacheln.map(k => {
             const ko = objekt(k);

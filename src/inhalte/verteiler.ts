@@ -23,6 +23,7 @@ import type {
     Sender,
     Stand,
     Tafel,
+    Tagwetter,
     BleFund,
     BleGeraet,
     BleProbeAuftrag,
@@ -53,6 +54,8 @@ export interface Quellstand {
     ort?: { name: string; lat: number; lon: number };
     wetter?: Wetter;
     wetterFehler?: string;
+    // Wetter heute bis übermorgen für die Laufschrift
+    wetterTage?: Tagwetter[];
     livehub: boolean;
     katalog: { id: string; name: string; halt: string }[];
     tafeln: Map<string, Tafel | { fehler: string }>;
@@ -183,7 +186,10 @@ export class Verteiler {
     // Neue Abrufergebnisse: alle Inhalte dieser Art neu rechnen
     public quelleGeaendert(art: 'wetter' | 'tafel' | 'ticker' | 'abfall'): void {
         for (const [id, d] of this.displays) {
-            if (art === 'ticker' && d.e.ticker) {
+            const quelle = d.e.tickerQuelle;
+            const tickerBetroffen =
+                (art === 'ticker' && quelle !== 'wetter') || (art === 'wetter' && quelle !== 'nachrichten');
+            if (d.e.ticker && tickerBetroffen) {
                 this.vormerken(id, d, 'ticker');
             }
             for (const [inhalt, q] of d.quellen) {
@@ -495,7 +501,7 @@ export class Verteiler {
         };
         for (const inhaltId of offen) {
             const q = d.quellen.get(inhaltId);
-            const inhalt = inhaltId === 'ticker' ? this.ticker() : q ? await this.rechne(q) : null;
+            const inhalt = inhaltId === 'ticker' ? this.ticker(d.e) : q ? await this.rechne(q) : null;
             const text = JSON.stringify(inhalt);
             if (d.gesendet.get(inhaltId) === text) {
                 continue;
@@ -517,11 +523,31 @@ export class Verteiler {
         raus();
     }
 
-    private ticker(): Inhalt {
+    // Laufschrift: Nachrichten (RSS), Wetter heute bis übermorgen oder beides, das Wetter vorn
+    private ticker(e: DisplayEinstellungen): Inhalt {
         const q = this.o.quellen();
-        return q.tickerFehler && q.ticker.length === 0
-            ? { art: 'ticker', meldungen: [], fehler: q.tickerFehler }
-            : { art: 'ticker', meldungen: q.ticker.slice(0, 30) };
+        if (e.tickerQuelle === 'nachrichten') {
+            return q.tickerFehler && q.ticker.length === 0
+                ? { art: 'ticker', meldungen: [], fehler: q.tickerFehler }
+                : { art: 'ticker', meldungen: q.ticker.slice(0, 30) };
+        }
+        const wetter = (q.wetterTage ?? []).map(wetterMeldung);
+        const wetterFehler = q.ort ? q.wetterFehler : 'kein Ort eingestellt';
+        if (e.tickerQuelle === 'wetter') {
+            return wetter.length === 0 && wetterFehler
+                ? { art: 'ticker', titel: 'Wetter', meldungen: [], fehler: wetterFehler.slice(0, 120) }
+                : { art: 'ticker', titel: 'Wetter', meldungen: wetter };
+        }
+        const meldungen = [...wetter, ...q.ticker].slice(0, 30);
+        const fehler = [
+            wetter.length === 0 ? wetterFehler : undefined,
+            q.ticker.length === 0 ? q.tickerFehler : undefined,
+        ]
+            .filter(Boolean)
+            .join('; ');
+        return meldungen.length === 0 && fehler
+            ? { art: 'ticker', titel: 'Wetter und Nachrichten', meldungen: [], fehler: fehler.slice(0, 120) }
+            : { art: 'ticker', titel: 'Wetter und Nachrichten', meldungen };
     }
 
     private tafelId(tafel: string, q: Quellstand): string | undefined {
@@ -873,4 +899,14 @@ export function abfallInhalt(q: Quelle, stand: Quellstand): Abfall {
         })
         .sort((x, y) => (x.tage ?? 9999) - (y.tage ?? 9999) || x.name.localeCompare(y.name));
     return { art: 'abfall', titel: (q.titel || (alle ? 'Abfall' : tonnen[0].name)).slice(0, 40), tonnen: zeilen };
+}
+
+// Ein Tag als Meldung der Laufschrift: „Heute“ vorn, dahinter Symbol, Höchst- und Tiefstwert und Regenrisiko
+function grad(w: number | null): string {
+    return w === null ? '–' : `${String(w).replace('-', '−')}°`;
+}
+
+export function wetterMeldung(t: Tagwetter): Meldung {
+    const regen = t.regen === null ? '' : ` · Regen ${t.regen} %`;
+    return { quelle: t.name, titel: `${grad(t.max)} / ${grad(t.min)}${regen}`, h: t.h };
 }

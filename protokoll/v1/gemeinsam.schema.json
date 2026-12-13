@@ -799,13 +799,18 @@
             }
         },
         "inhalt_ticker": {
-            "description": "Schlagzeilen der Laufschrift",
+            "description": "Laufschrift: Schlagzeilen, Wetter heute bis übermorgen oder beides",
             "type": "object",
             "additionalProperties": false,
             "required": ["art", "meldungen"],
             "properties": {
                 "art": {
                     "const": "ticker"
+                },
+                "titel": {
+                    "description": "Was die Laufschrift zeigt, für Hinweise am Display; fehlt bei reinen Nachrichten",
+                    "type": "string",
+                    "maxLength": 40
                 },
                 "meldungen": {
                     "type": "array",
@@ -822,6 +827,10 @@
                             "titel": {
                                 "type": "string",
                                 "maxLength": 200
+                            },
+                            "h": {
+                                "description": "Wettersymbol vor dem Titel (Wetter in der Laufschrift)",
+                                "$ref": "gemeinsam.schema.json#/$defs/himmel"
                             }
                         }
                     }

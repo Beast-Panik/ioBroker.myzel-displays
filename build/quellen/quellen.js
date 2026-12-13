@@ -100,25 +100,29 @@ class Quellen {
     );
   }
   async wetter() {
-    var _a, _b;
+    var _a, _b, _c;
     const ort = this.stand.ort;
     if (!ort) {
       return this.takt.wetter;
     }
+    const { heute, bisMitternacht } = (0, import_abfall.heuteIn)(this.o.zeitzone());
     try {
-      this.stand.wetter = await (0, import_wetter.holeWetter)(this.o.abruf, ort, this.o.zeitzone());
+      const r = await (0, import_wetter.holeWetterMitTagen)(this.o.abruf, ort, this.o.zeitzone());
+      this.stand.wetter = r.wetter;
+      this.stand.wetterTage = r.tage;
       this.stand.wetterFehler = void 0;
-      return this.takt.wetter;
+      return Math.min(this.takt.wetter, bisMitternacht + 5e3);
     } catch (e) {
       this.stand.wetterFehler = (0, import_abruf.fehlerText)(e);
       if (this.stand.wetter && Date.now() - this.stand.wetter.zeit > 36e5) {
         this.stand.wetter = void 0;
       }
+      this.stand.wetterTage = (0, import_wetter.tageBeschriften)((_a = this.stand.wetterTage) != null ? _a : [], heute);
       this.o.log.debug(`Wetter: ${this.stand.wetterFehler}`);
-      return this.takt.wiederholen;
+      return Math.min(this.takt.wiederholen, bisMitternacht + 5e3);
     } finally {
       this.o.geaendert("wetter");
-      (_b = (_a = this.o).veroeffentliche) == null ? void 0 : _b.call(_a, "wetter", this.stand);
+      (_c = (_b = this.o).veroeffentliche) == null ? void 0 : _c.call(_b, "wetter", this.stand);
     }
   }
   async tafeln() {

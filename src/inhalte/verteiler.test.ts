@@ -214,6 +214,61 @@ describe('Verteiler', () => {
         expect(zeilen(inhalte(gesendet))).to.deep.equal(['Terrasse', 'Eigener']);
     });
 
+    it('zeigt in der Laufschrift Nachrichten, Wetter oder beides', async () => {
+        const tage = [
+            { datum: '2026-12-13', name: 'Heute', max: 7, min: -2, regen: 60, h: 'regen' as const },
+            { datum: '2026-12-14', name: 'Morgen', max: 5, min: 1, regen: null, h: 'heiter' as const },
+        ];
+        const e = vorgabe();
+        e.tickerQuelle = 'wetter';
+        const a = aufbau(e, { wetterTage: tage });
+        await a.v.angemeldet('tab5-e30d86', a.ziel);
+        expect(inhalte(a.gesendet).ticker).to.deep.equal({
+            art: 'ticker',
+            titel: 'Wetter',
+            meldungen: [
+                { quelle: 'Heute', titel: '7° / −2° · Regen 60 %', h: 'regen' },
+                { quelle: 'Morgen', titel: '5° / 1°', h: 'heiter' },
+            ],
+        });
+        // neues Wetter geht an die Laufschrift
+        a.gesendet.length = 0;
+        a.stand.wetterTage = [tage[1]];
+        a.v.quelleGeaendert('wetter');
+        await warte(30);
+        expect((inhalte(a.gesendet).ticker as { meldungen: unknown[] }).meldungen).to.have.length(1);
+
+        e.tickerQuelle = 'beides';
+        const b = aufbau(e, { wetterTage: tage });
+        await b.v.angemeldet('tab5-e30d86', b.ziel);
+        const t = inhalte(b.gesendet).ticker as { titel: string; meldungen: { quelle: string }[] };
+        expect(t.titel).to.equal('Wetter und Nachrichten');
+        expect(t.meldungen.map(m => m.quelle)).to.deep.equal(['Heute', 'Morgen', 'tagesschau']);
+
+        e.tickerQuelle = 'wetter';
+        const c = aufbau(e, { wetterFehler: 'HTTP 503' });
+        await c.v.angemeldet('tab5-e30d86', c.ziel);
+        expect(inhalte(c.gesendet).ticker).to.deep.equal({
+            art: 'ticker',
+            titel: 'Wetter',
+            meldungen: [],
+            fehler: 'HTTP 503',
+        });
+
+        // reine Nachrichten wie bisher, ohne Titel; Wetter ändert sie nicht
+        e.tickerQuelle = 'nachrichten';
+        const d = aufbau(e, { wetterTage: tage });
+        await d.v.angemeldet('tab5-e30d86', d.ziel);
+        expect(inhalte(d.gesendet).ticker).to.deep.equal({
+            art: 'ticker',
+            meldungen: [{ quelle: 'tagesschau', titel: 'Schlagzeile' }],
+        });
+        d.gesendet.length = 0;
+        d.v.quelleGeaendert('wetter');
+        await warte(30);
+        expect(inhalte(d.gesendet)).to.not.have.property('ticker');
+    });
+
     it('zeigt in Nachrichten-Kacheln alle Quellen oder nur die gewählte', async () => {
         const e = vorgabe();
         e.kacheln = [
@@ -443,6 +498,9 @@ describe('Einstellungen der Anzeige', () => {
         expect(e.anzeige.helligkeit).to.equal(60);
         expect(e.anzeige.werktagVon).to.equal('06:00');
         expect(e.anzeige.startNachSek).to.equal(60);
+        expect(e.tickerQuelle).to.equal('nachrichten');
+        expect(einstellungenAus({ tickerQuelle: 'wetter' }).tickerQuelle).to.equal('wetter');
+        expect(einstellungenAus({ tickerQuelle: 'quatsch' }).tickerQuelle).to.equal('nachrichten');
         // gespeichert vor 0.1.5: ohne das Feld gilt die Vorgabe
         expect(einstellungenAus({ anzeige: { helligkeit: 40 } }).anzeige.startNachSek).to.equal(60);
         expect(einstellungenAus({ anzeige: { startNachSek: 0 } }).anzeige.startNachSek).to.equal(0);

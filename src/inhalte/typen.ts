@@ -148,12 +148,26 @@ export interface Nachrichten {
 export interface Meldung {
     quelle: string;
     titel: string;
+    // Wettersymbol vor dem Titel (Laufschrift mit Wetter); ältere Firmware zeigt nur den Text
+    h?: Himmel;
 }
 
 export interface Ticker {
     art: 'ticker';
+    // Was die Laufschrift zeigt, für Hinweise am Display („Wetter: …“); fehlt bei reinen Nachrichten
+    titel?: string;
     meldungen: Meldung[];
     fehler?: string;
+}
+
+// Wetter eines Tages für die Laufschrift: Höchst- und Tiefstwert, höchstes Regenrisiko, Symbol für den Tag
+export interface Tagwetter {
+    datum: string;
+    name: string;
+    max: number | null;
+    min: number | null;
+    regen: number | null;
+    h: Himmel;
 }
 
 export interface Abfall {

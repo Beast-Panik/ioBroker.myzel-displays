@@ -217,7 +217,27 @@ function formular(e, katalog, raster = import_einstellungen.RASTER_VORGABE, vors
       ),
       xs: 12
     },
-    ticker: { type: "checkbox", label: t("Laufschrift mit Nachrichten (RSS)", "News ticker (RSS)"), xs: 12 }
+    ticker: {
+      type: "checkbox",
+      label: t("Laufschrift in der oberen Zeile", "Ticker in the top bar"),
+      xs: 12,
+      sm: 6
+    },
+    tickerQuelle: {
+      type: "select",
+      label: t("Laufschrift zeigt", "Ticker shows"),
+      options: [
+        { label: t("Nachrichten (RSS)", "News (RSS)"), value: "nachrichten" },
+        {
+          label: t("Wetter heute bis \xFCbermorgen", "Weather today to the day after tomorrow"),
+          value: "wetter"
+        },
+        { label: t("Wetter und Nachrichten", "Weather and news"), value: "beides" }
+      ],
+      hidden: "!data.ticker",
+      xs: 12,
+      sm: 6
+    }
   };
   import_einstellungen.PLAETZE.forEach((_, i) => Object.assign(start, platzFelder(i, tafeln, tonnen)));
   const seiten = {
@@ -432,7 +452,7 @@ function formular(e, katalog, raster = import_einstellungen.RASTER_VORGABE, vors
       sm: 4
     }
   };
-  const data = { ticker: e.ticker, seitentitel: e.seitentitel.join(", ") };
+  const data = { ticker: e.ticker, tickerQuelle: e.tickerQuelle, seitentitel: e.seitentitel.join(", ") };
   e.start.forEach((q, i) => {
     const p = `p${i}`;
     Object.assign(data, {
@@ -493,6 +513,7 @@ const zahl = (w, min, max, sonst) => {
   return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : sonst;
 };
 function ausFormular(d, alt, verschluessele) {
+  var _a;
   const start = import_einstellungen.PLAETZE.map((_, i) => {
     const p = `p${i}`;
     const art = import_einstellungen.ARTEN.includes(d[`${p}_art`]) ? d[`${p}_art`] : "leer";
@@ -533,6 +554,7 @@ function ausFormular(d, alt, verschluessele) {
   return {
     start,
     ticker: d.ticker === true,
+    tickerQuelle: (_a = import_einstellungen.LAUFSCHRIFT_QUELLEN.find((q) => q === d.tickerQuelle)) != null ? _a : "nachrichten",
     seitentitel: s(d.seitentitel).split(",").map((x) => x.trim().slice(0, 40)).filter((x, i, a) => x || i < a.length - 1).slice(0, import_einstellungen.SEITEN_MAX),
     kacheln,
     anzeige: {

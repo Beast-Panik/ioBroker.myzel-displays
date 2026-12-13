@@ -4,6 +4,7 @@ import {
     type Art,
     type DisplayEinstellungen,
     type Kachel,
+    LAUFSCHRIFT_QUELLEN,
     PLAETZE,
     type Quelle,
     RASTER_VORGABE,
@@ -241,7 +242,27 @@ export function formular(
             ),
             xs: 12,
         },
-        ticker: { type: 'checkbox', label: t('Laufschrift mit Nachrichten (RSS)', 'News ticker (RSS)'), xs: 12 },
+        ticker: {
+            type: 'checkbox',
+            label: t('Laufschrift in der oberen Zeile', 'Ticker in the top bar'),
+            xs: 12,
+            sm: 6,
+        },
+        tickerQuelle: {
+            type: 'select',
+            label: t('Laufschrift zeigt', 'Ticker shows'),
+            options: [
+                { label: t('Nachrichten (RSS)', 'News (RSS)'), value: 'nachrichten' },
+                {
+                    label: t('Wetter heute bis übermorgen', 'Weather today to the day after tomorrow'),
+                    value: 'wetter',
+                },
+                { label: t('Wetter und Nachrichten', 'Weather and news'), value: 'beides' },
+            ],
+            hidden: '!data.ticker',
+            xs: 12,
+            sm: 6,
+        },
     };
     PLAETZE.forEach((_, i) => Object.assign(start, platzFelder(i, tafeln, tonnen)));
     const seiten: Record<string, ConfigItemAny> = {
@@ -456,7 +477,7 @@ export function formular(
             sm: 4,
         },
     };
-    const data: Daten = { ticker: e.ticker, seitentitel: e.seitentitel.join(', ') };
+    const data: Daten = { ticker: e.ticker, tickerQuelle: e.tickerQuelle, seitentitel: e.seitentitel.join(', ') };
     e.start.forEach((q, i) => {
         const p = `p${i}`;
         Object.assign(data, {
@@ -570,6 +591,7 @@ export function ausFormular(
     return {
         start,
         ticker: d.ticker === true,
+        tickerQuelle: LAUFSCHRIFT_QUELLEN.find(q => q === d.tickerQuelle) ?? 'nachrichten',
         seitentitel: s(d.seitentitel)
             .split(',')
             .map(x => x.trim().slice(0, 40))

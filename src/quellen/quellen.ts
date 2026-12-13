@@ -14,7 +14,7 @@ import {
 } from './abfall';
 import { holeKatalog, holeTafel } from './livehub';
 import { type Feed, holeFeed } from './rss';
-import { type Ort, holeWetter } from './wetter';
+import { type Ort, holeWetterMitTagen, tageBeschriften } from './wetter';
 
 // Ruft Wetter, Fahrplan, Nachrichten und den Abfallkalender in festen Abständen ab und hält das Ergebnis für den Verteiler bereit.
 
@@ -133,18 +133,24 @@ export class Quellen {
         if (!ort) {
             return this.takt.wetter;
         }
+        // Kurz nach Mitternacht neu holen: die Laufschrift nennt die Tage „Heute“, „Morgen“ und „Übermorgen“
+        const { heute, bisMitternacht } = heuteIn(this.o.zeitzone());
         try {
-            this.stand.wetter = await holeWetter(this.o.abruf, ort, this.o.zeitzone());
+            const r = await holeWetterMitTagen(this.o.abruf, ort, this.o.zeitzone());
+            this.stand.wetter = r.wetter;
+            this.stand.wetterTage = r.tage;
             this.stand.wetterFehler = undefined;
-            return this.takt.wetter;
+            return Math.min(this.takt.wetter, bisMitternacht + 5_000);
         } catch (e) {
             this.stand.wetterFehler = fehlerText(e);
             // Ein Fehler löscht ein Ergebnis erst, wenn es älter als eine Stunde ist
             if (this.stand.wetter && Date.now() - this.stand.wetter.zeit > 3_600_000) {
                 this.stand.wetter = undefined;
             }
+            // Tageswerte gelten weiter, solange ihre Tage nicht vorbei sind
+            this.stand.wetterTage = tageBeschriften(this.stand.wetterTage ?? [], heute);
             this.o.log.debug(`Wetter: ${this.stand.wetterFehler}`);
-            return this.takt.wiederholen;
+            return Math.min(this.takt.wiederholen, bisMitternacht + 5_000);
         } finally {
             this.o.geaendert('wetter');
             this.o.veroeffentliche?.('wetter', this.stand);
