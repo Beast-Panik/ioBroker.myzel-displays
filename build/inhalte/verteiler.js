@@ -466,7 +466,7 @@ class Verteiler {
     return this.infos.get(dp);
   }
   async rechne(q) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
     const quellen = this.o.quellen();
     switch (q.art) {
       case "leer":
@@ -518,7 +518,16 @@ class Verteiler {
           art: "sonne",
           ...q.titel ? { titel: q.titel } : {},
           lat: quellen.ort.lat,
-          lon: quellen.ort.lon
+          lon: quellen.ort.lon,
+          ...q.tafel === "kurve" || q.tafel === "ring" ? { ansicht: q.tafel } : {}
+        } : null;
+      case "mond":
+        return quellen.ort ? {
+          art: "mond",
+          ...q.titel ? { titel: q.titel } : {},
+          lat: quellen.ort.lat,
+          lon: quellen.ort.lon,
+          ansicht: (_c = import_einstellungen.MOND_ANSICHTEN.find((a) => a === q.tafel)) != null ? _c : "phase"
         } : null;
       case "radio":
         return { art: "radio", sender: quellen.sender.slice(0, 10) };
@@ -540,7 +549,7 @@ class Verteiler {
             wert: i ? (0, import_format.formatiere)(s == null ? void 0 : s.val, i) : "fehlt",
             ...z.dp2 ? { zusatz: i2 ? (0, import_format.formatiere)(s2 == null ? void 0 : s2.val, i2) : "fehlt" } : {},
             erreichbar: z.erreichbar ? (0, import_format.alsJaNein)(er == null ? void 0 : er.val) : null,
-            zeit: (_c = s == null ? void 0 : s.ts) != null ? _c : null
+            zeit: (_d = s == null ? void 0 : s.ts) != null ? _d : null
           });
         }
         return { art: "messwerte", titel: (q.titel || TITEL.messwerte).slice(0, 40), zeilen };
@@ -565,7 +574,7 @@ class Verteiler {
           art: "schalter",
           titel: (q.titel || (i == null ? void 0 : i.name) || TITEL.schalter).slice(0, 40),
           an: (0, import_format.alsJaNein)(s == null ? void 0 : s.val),
-          schreibbar: (_d = i == null ? void 0 : i.schreibbar) != null ? _d : false,
+          schreibbar: (_e = i == null ? void 0 : i.schreibbar) != null ? _e : false,
           ...i ? {} : { info: "Datenpunkt fehlt" }
         };
       }
@@ -586,9 +595,9 @@ class Verteiler {
           titel: (q.titel || (i == null ? void 0 : i.name) || TITEL.licht).slice(0, 40),
           an: (0, import_format.alsJaNein)(s == null ? void 0 : s.val),
           hell: q.dp2 ? (0, import_format.aufProzent)(s2 == null ? void 0 : s2.val, i2) : null,
-          ...q.dp3 ? { weiss: (_e = weiss == null ? void 0 : weiss.weiss) != null ? _e : null, kelvin: (_f = weiss == null ? void 0 : weiss.kelvin) != null ? _f : null } : {},
+          ...q.dp3 ? { weiss: (_f = weiss == null ? void 0 : weiss.weiss) != null ? _f : null, kelvin: (_g = weiss == null ? void 0 : weiss.kelvin) != null ? _g : null } : {},
           ...q.dp4 ? { farbe: (0, import_format.farbeAus)(s4 == null ? void 0 : s4.val, i4) } : {},
-          schreibbar: (_g = i == null ? void 0 : i.schreibbar) != null ? _g : false
+          schreibbar: (_h = i == null ? void 0 : i.schreibbar) != null ? _h : false
         };
       }
       case "thermostat": {
@@ -598,7 +607,7 @@ class Verteiler {
           this.zustand(q.dp2),
           this.info(q.dp2)
         ]);
-        const min = (_h = i2 == null ? void 0 : i2.min) != null ? _h : 5;
+        const min = (_i = i2 == null ? void 0 : i2.min) != null ? _i : 5;
         const max = (i2 == null ? void 0 : i2.max) !== void 0 && i2.max > min ? i2.max : Math.max(min + 1, 30);
         return {
           art: "thermostat",
@@ -609,7 +618,7 @@ class Verteiler {
           max: Math.min(max, min + 100),
           schritt: max - min > 40 ? 1 : 0.5,
           einheit: ((i2 == null ? void 0 : i2.einheit) || (i == null ? void 0 : i.einheit) || "\xB0C").slice(0, 8),
-          schreibbar: !!q.dp2 && ((_i = i2 == null ? void 0 : i2.schreibbar) != null ? _i : false),
+          schreibbar: !!q.dp2 && ((_j = i2 == null ? void 0 : i2.schreibbar) != null ? _j : false),
           ...q.tafel === "regler" ? { regler: true } : {}
         };
       }
@@ -619,8 +628,8 @@ class Verteiler {
           art: "rollladen",
           titel: (q.titel || (i == null ? void 0 : i.name) || TITEL.rollladen).slice(0, 40),
           position: q.dp ? (0, import_format.aufProzent)(s == null ? void 0 : s.val, i) : null,
-          stopp: !!q.dp2 && ((_j = i2 == null ? void 0 : i2.schreibbar) != null ? _j : false),
-          schreibbar: (_k = i == null ? void 0 : i.schreibbar) != null ? _k : false
+          stopp: !!q.dp2 && ((_k = i2 == null ? void 0 : i2.schreibbar) != null ? _k : false),
+          schreibbar: (_l = i == null ? void 0 : i.schreibbar) != null ? _l : false
         };
       }
       case "abfall":

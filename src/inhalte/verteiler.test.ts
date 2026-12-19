@@ -130,6 +130,19 @@ describe('Verteiler', () => {
         expect(v.tafelnInBenutzung()).to.deep.equal(['7']);
     });
 
+    it('schickt Sonne und Mond mit Ansicht, nach Schema', async () => {
+        const e = vorgabe();
+        e.start[1] = { ...leereQuelle('mond'), tafel: 'bahn' };
+        e.start[2] = { ...leereQuelle('sonne'), tafel: 'kurve' };
+        e.start[3] = leereQuelle('mond');
+        const { v, gesendet, ziel } = aufbau(e);
+        await v.angemeldet('tab5-e30d86', ziel);
+        const i = inhalte(gesendet);
+        expect(i.p1).to.deep.equal({ art: 'mond', lat: 51.16, lon: 10.45, ansicht: 'bahn' });
+        expect(i.p2).to.deep.equal({ art: 'sonne', lat: 51.16, lon: 10.45, ansicht: 'kurve' });
+        expect(i.p3).to.deep.include({ art: 'mond', ansicht: 'phase' });
+    });
+
     it('rechnet Messwerte, Schalter und Licht und sendet nur Änderungen', async () => {
         const e = vorgabe();
         e.start[1] = { ...leereQuelle('messwerte'), titel: 'Draußen' };
@@ -580,6 +593,26 @@ describe('Einstellungen der Anzeige', () => {
         const regler = einstellungenAus(ausFormular(mitRegler, e, t => t));
         expect(regler.kacheln[1].quelle.tafel).to.equal('regler');
         expect((formular(regler, []).data.kacheln as Record<string, unknown>[])[1].bedienung).to.equal('regler');
+    });
+
+    it('wählt Ansichten für Sonne und Mond, Mond nur auf der Startseite', () => {
+        const e = vorgabe();
+        const { data, schema } = formular(e, []);
+        expect(data).to.include({ p2_sonne: 'zeiten', p1_mond: 'phase' });
+        const json = JSON.stringify(schema);
+        expect(json).to.include('"p2_sonne"').and.include('"p1_mond"').and.include('"value":"himmel"');
+        // Kacheln bieten den Mond nicht an
+        const kachelArt = JSON.stringify((schema as unknown as { items: Record<string, unknown> }).items._seiten);
+        expect(kachelArt).not.to.include('"value":"mond"');
+        const geaendert = { ...data, p1_art: 'mond', p1_mond: 'woche', p2_sonne: 'ring' };
+        const zurueck = einstellungenAus(ausFormular(geaendert, e, t => t));
+        expect(zurueck.start[1]).to.deep.include({ art: 'mond', tafel: 'woche' });
+        expect(zurueck.start[2]).to.deep.include({ art: 'sonne', tafel: 'ring' });
+        const wieder = formular(zurueck, []).data;
+        expect(wieder).to.include({ p1_mond: 'woche', p2_sonne: 'ring' });
+        // Auf- und Untergang bleibt ohne Angabe
+        const bisher = einstellungenAus(ausFormular({ ...data, p2_sonne: 'zeiten' }, e, t => t));
+        expect(bisher.start[2].tafel).to.equal('');
     });
 });
 

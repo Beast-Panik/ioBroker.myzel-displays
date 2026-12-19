@@ -155,6 +155,9 @@
                     "$ref": "#/$defs/inhalt_sonne"
                 },
                 {
+                    "$ref": "#/$defs/inhalt_mond"
+                },
+                {
                     "$ref": "#/$defs/inhalt_radio"
                 },
                 {
@@ -444,6 +447,39 @@
                     "type": "number",
                     "minimum": -180,
                     "maximum": 180
+                },
+                "ansicht": {
+                    "description": "Höhenkurve über 24 Stunden oder 24-Stunden-Ring statt Auf- und Untergang (Tab5 ab 0.10.23)",
+                    "enum": ["zeiten", "kurve", "ring"]
+                }
+            }
+        },
+        "inhalt_mond": {
+            "description": "Mondphase, Auf- und Untergang rechnet das Display selbst (Tab5 ab 0.10.23)",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["art", "lat", "lon"],
+            "properties": {
+                "art": {
+                    "const": "mond"
+                },
+                "titel": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "lat": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                },
+                "lon": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                },
+                "ansicht": {
+                    "description": "Phase, Woche, Mondmonat, Bahn am Himmel oder Sonne und Mond zusammen",
+                    "enum": ["phase", "woche", "monat", "bahn", "himmel"]
                 }
             }
         },

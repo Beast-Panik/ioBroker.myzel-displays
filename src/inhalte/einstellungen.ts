@@ -7,6 +7,7 @@ export const ARTEN = [
     'tafel',
     'messwerte',
     'sonne',
+    'mond',
     'radio',
     'text',
     'schalter',
@@ -31,7 +32,8 @@ export interface Zeile {
 // tafel: tafel (Livehub-Kennung oder #n für die n-te Tafel des Kontos);
 // messwerte: zeilen; text: dp (Wert), dp2 (Info); schalter: dp; licht: dp (an), dp2 (Helligkeit), dp3 (Weißton),
 // dp4 (Farbe); thermostat: dp (Ist), dp2 (Soll), tafel = „regler“ für einen Regler statt − und +; rollladen: dp (Position, 100 = offen), dp2 (Stopp);
-// nachrichten: die Schlagzeilen der RSS-Quellen; abfall: tafel = Kennung der Tonne, leer = alle Tonnen.
+// nachrichten: die Schlagzeilen der RSS-Quellen; abfall: tafel = Kennung der Tonne, leer = alle Tonnen;
+// sonne und mond: tafel = Ansicht (SONNEN_ANSICHTEN, MOND_ANSICHTEN), leer = die erste.
 export interface Quelle {
     art: Art;
     titel: string;
@@ -83,6 +85,10 @@ export interface Anzeigeeinstellungen {
 }
 
 // Was die Laufschrift in der oberen Zeile zeigt
+// Ansichten von Sonne und Mond auf der Startseite (Tab5 ab 0.10.23); die erste ist die Vorgabe
+export const SONNEN_ANSICHTEN = ['zeiten', 'kurve', 'ring'] as const;
+export const MOND_ANSICHTEN = ['phase', 'woche', 'monat', 'bahn', 'himmel'] as const;
+
 export const LAUFSCHRIFT_QUELLEN = ['nachrichten', 'wetter', 'beides'] as const;
 export type Laufschriftquelle = (typeof LAUFSCHRIFT_QUELLEN)[number];
 

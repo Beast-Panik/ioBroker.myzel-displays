@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.15",
+        "version": "0.1.16",
         "news": {
+            "0.1.16": {
+                "en": "Sun on the home page as sunrise and sunset, elevation curve over 24 hours or 24-hour ring; new moon node with phase, week, lunar month, path across the sky or sun and moon together (Tab5 firmware 0.10.23)",
+                "de": "Sonne auf der Startseite als Auf- und Untergang, Höhenkurve über 24 Stunden oder 24-Stunden-Ring; neuer Mondknoten mit Phase, Woche, Mondmonat, Bahn am Himmel oder Sonne und Mond zusammen (Tab5-Firmware 0.10.23)"
+            },
             "0.1.15": {
                 "en": "Copy single tile pages to other displays and save them as templates; thermostat tiles with buttons or slider; swipe from the left or right edge goes back (Tab5 firmware 0.10.22)",
                 "de": "Einzelne Kachelseiten auf andere Displays kopieren und als Vorlage speichern; Heizungskacheln mit Knöpfen oder Regler; Wischen vom linken oder rechten Rand geht zurück (Tab5-Firmware 0.10.22)"

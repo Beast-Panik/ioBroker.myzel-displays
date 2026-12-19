@@ -21,9 +21,11 @@ __export(einstellungen_exports, {
   ARTEN: () => ARTEN,
   KACHELN_MAX: () => KACHELN_MAX,
   LAUFSCHRIFT_QUELLEN: () => LAUFSCHRIFT_QUELLEN,
+  MOND_ANSICHTEN: () => MOND_ANSICHTEN,
   PLAETZE: () => PLAETZE,
   RASTER_VORGABE: () => RASTER_VORGABE,
   SEITEN_MAX: () => SEITEN_MAX,
+  SONNEN_ANSICHTEN: () => SONNEN_ANSICHTEN,
   ZEILEN: () => ZEILEN,
   datenpunkteVon: () => datenpunkteVon,
   einstellungenAus: () => einstellungenAus,
@@ -41,6 +43,7 @@ const ARTEN = [
   "tafel",
   "messwerte",
   "sonne",
+  "mond",
   "radio",
   "text",
   "schalter",
@@ -51,6 +54,8 @@ const ARTEN = [
   "abfall"
 ];
 const ZEILEN = 3;
+const SONNEN_ANSICHTEN = ["zeiten", "kurve", "ring"];
+const MOND_ANSICHTEN = ["phase", "woche", "monat", "bahn", "himmel"];
 const LAUFSCHRIFT_QUELLEN = ["nachrichten", "wetter", "beides"];
 const PLAETZE = [
   { name: "Oben links", vorgabe: "wetter" },
@@ -254,9 +259,11 @@ function mitHelligkeit(gespeichert, werte) {
   ARTEN,
   KACHELN_MAX,
   LAUFSCHRIFT_QUELLEN,
+  MOND_ANSICHTEN,
   PLAETZE,
   RASTER_VORGABE,
   SEITEN_MAX,
+  SONNEN_ANSICHTEN,
   ZEILEN,
   datenpunkteVon,
   einstellungenAus,

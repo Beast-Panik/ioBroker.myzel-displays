@@ -75,6 +75,17 @@ export interface Sonne {
     titel?: string;
     lat: number;
     lon: number;
+    // fehlt: Auf- und Untergang wie bisher
+    ansicht?: 'kurve' | 'ring';
+}
+
+// Phase, Auf- und Untergang rechnet das Display selbst
+export interface Mond {
+    art: 'mond';
+    titel?: string;
+    lat: number;
+    lon: number;
+    ansicht: 'phase' | 'woche' | 'monat' | 'bahn' | 'himmel';
 }
 
 export interface Sender {
@@ -186,6 +197,7 @@ export type Inhalt =
     | Tafel
     | Messwerte
     | Sonne
+    | Mond
     | Radio
     | Text
     | Schalter

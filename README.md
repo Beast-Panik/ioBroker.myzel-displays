@@ -8,8 +8,9 @@ Languages: English, with German supported as a second language. The admin pages 
 
 - Pair displays with a code or a key; they find the adapter via mDNS.
 - Set up each display in the device manager of the admin (instance `myzel-displays.0`, gear icon on the card of the display), not in the instance settings: home page with fixed places, up to eight tile pages in Material Design, screen schedule and brightness.
-- Content for places and tiles: weather, departure boards, sun times, radio and announcements, text, switches, lights (brightness, colour temperature, colour), thermostats, roller shutters, sensor values, news (RSS) and waste collection.
+- Content for places and tiles: weather, departure boards, sun times, moon, radio and announcements, text, switches, lights (brightness, colour temperature, colour), thermostats, roller shutters, sensor values, news (RSS) and waste collection.
 - Thermostat tiles can be controlled with − and + buttons or with a slider.
+- The sun on the home page shows sunrise and sunset, an elevation curve over 24 hours or a 24-hour ring; the moon shows its phase, the coming week, the lunar month, its path across the sky or sun and moon together. The display calculates both for the location of the instance.
 - The ticker in the top bar shows news, the weather from today to the day after tomorrow with symbols, or both.
 - Copy single tile pages to other displays, save pages as templates and insert templates on any display of the instance.
 - Firmware updates over Wi-Fi: the signed firmware comes with the adapter, the display checks the signature itself.

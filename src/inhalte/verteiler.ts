@@ -1,7 +1,14 @@
 import type { Protokoll } from '../basis/grenzen';
 import { type Abfalltonne, datumKurz, naechsterTermin } from '../quellen/abfall';
 import type { Geraet } from '../displays/anmeldetypen';
-import { type DisplayEinstellungen, type Quelle, RASTER_VORGABE, datenpunkteVon, wochenplan } from './einstellungen';
+import {
+    type DisplayEinstellungen,
+    MOND_ANSICHTEN,
+    type Quelle,
+    RASTER_VORGABE,
+    datenpunkteVon,
+    wochenplan,
+} from './einstellungen';
 import {
     type Datenpunktinfo,
     alsJaNein,
@@ -631,6 +638,17 @@ export class Verteiler {
                           ...(q.titel ? { titel: q.titel } : {}),
                           lat: quellen.ort.lat,
                           lon: quellen.ort.lon,
+                          ...(q.tafel === 'kurve' || q.tafel === 'ring' ? { ansicht: q.tafel } : {}),
+                      }
+                    : null;
+            case 'mond':
+                return quellen.ort
+                    ? {
+                          art: 'mond',
+                          ...(q.titel ? { titel: q.titel } : {}),
+                          lat: quellen.ort.lat,
+                          lon: quellen.ort.lon,
+                          ansicht: MOND_ANSICHTEN.find(a => a === q.tafel) ?? 'phase',
                       }
                     : null;
             case 'radio':

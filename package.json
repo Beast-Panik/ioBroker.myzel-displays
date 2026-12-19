@@ -1,6 +1,6 @@
 {
   "name": "iobroker.myzel-displays",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "private": true,
   "description": "Supplies the Myzel displays with content from ioBroker",
   "author": {

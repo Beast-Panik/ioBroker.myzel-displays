@@ -5,10 +5,12 @@ import {
     type DisplayEinstellungen,
     type Kachel,
     LAUFSCHRIFT_QUELLEN,
+    MOND_ANSICHTEN,
     PLAETZE,
     type Quelle,
     RASTER_VORGABE,
     SEITEN_MAX,
+    SONNEN_ANSICHTEN,
     ZEILEN,
     leereQuelle,
 } from '../inhalte/einstellungen';
@@ -28,6 +30,7 @@ export const ART_NAMEN: Record<Art, Text> = {
     tafel: t('Abfahrten (Livehub)', 'Departures (Livehub)'),
     messwerte: t('Messwerte', 'Measurements'),
     sonne: t('Sonne', 'Sun'),
+    mond: t('Mond', 'Moon'),
     radio: t('Radio', 'Radio'),
     text: t('Text oder Wert', 'Text or value'),
     schalter: t('Schalter', 'Switch'),
@@ -40,6 +43,22 @@ export const ART_NAMEN: Record<Art, Text> = {
 
 // Nur auf den weiteren Seiten; die Startseite zeigt sie nicht
 const NUR_KACHEL: Art[] = ['thermostat', 'rollladen', 'nachrichten'];
+// Nur auf der Startseite
+const NUR_START: Art[] = ['mond'];
+
+// Ansichten von Sonne und Mond (Entwürfe vom 19. 12. 2026)
+const SONNEN_NAMEN: Record<(typeof SONNEN_ANSICHTEN)[number], Text> = {
+    zeiten: t('Auf- und Untergang', 'Sunrise and sunset'),
+    kurve: t('Höhenkurve über 24 Stunden', 'Elevation curve over 24 hours'),
+    ring: t('24-Stunden-Ring', '24-hour ring'),
+};
+const MOND_NAMEN: Record<(typeof MOND_ANSICHTEN)[number], Text> = {
+    phase: t('Phase', 'Phase'),
+    woche: t('Woche', 'Week'),
+    monat: t('Mondmonat', 'Lunar month'),
+    bahn: t('Bahn am Himmel', 'Path across the sky'),
+    himmel: t('Sonne und Mond', 'Sun and moon'),
+};
 
 const artAuswahl = (ohne: Art[] = []): { label: Text; value: string }[] =>
     ARTEN.filter(a => !ohne.includes(a)).map(a => ({ label: ART_NAMEN[a], value: a }));
@@ -106,6 +125,7 @@ const MIT_TITEL: Art[] = [
     'tafel',
     'messwerte',
     'sonne',
+    'mond',
     'text',
     'schalter',
     'licht',
@@ -151,7 +171,7 @@ function platzFelder(
         [art]: {
             type: 'select',
             label: t('Inhalt', 'Content'),
-            options: artAuswahl(NUR_KACHEL),
+            options: artAuswahl([...NUR_KACHEL]),
             xs: 12,
             sm: 4,
             md: 3,
@@ -180,6 +200,24 @@ function platzFelder(
             label: t('Tonne', 'Bin'),
             options: tonnen,
             hidden: ist(art, 'abfall'),
+            xs: 12,
+            sm: 4,
+            md: 4,
+        },
+        [`${p}_sonne`]: {
+            type: 'select',
+            label: t('Ansicht', 'View'),
+            options: SONNEN_ANSICHTEN.map(a => ({ label: SONNEN_NAMEN[a], value: a })),
+            hidden: ist(art, 'sonne'),
+            xs: 12,
+            sm: 4,
+            md: 4,
+        },
+        [`${p}_mond`]: {
+            type: 'select',
+            label: t('Ansicht', 'View'),
+            options: MOND_ANSICHTEN.map(a => ({ label: MOND_NAMEN[a], value: a })),
+            hidden: ist(art, 'mond'),
             xs: 12,
             sm: 4,
             md: 4,
@@ -485,6 +523,8 @@ export function formular(
             [`${p}_titel`]: q.titel,
             [`${p}_tafel`]: q.art === 'tafel' ? q.tafel || '#1' : '#1',
             [`${p}_tonne`]: q.art === 'abfall' ? q.tafel : '',
+            [`${p}_sonne`]: (q.art === 'sonne' && SONNEN_ANSICHTEN.find(a => a === q.tafel)) || 'zeiten',
+            [`${p}_mond`]: (q.art === 'mond' && MOND_ANSICHTEN.find(a => a === q.tafel)) || 'phase',
             ...dpDaten(`${p}_`, q),
         });
         q.zeilen.forEach((z, j) => {
@@ -551,7 +591,16 @@ export function ausFormular(
         return {
             art,
             titel: s(d[`${p}_titel`]).slice(0, 40),
-            tafel: art === 'tafel' ? s(d[`${p}_tafel`]) : art === 'abfall' ? s(d[`${p}_tonne`]) : '',
+            tafel:
+                art === 'tafel'
+                    ? s(d[`${p}_tafel`])
+                    : art === 'abfall'
+                      ? s(d[`${p}_tonne`])
+                      : art === 'sonne'
+                        ? (SONNEN_ANSICHTEN.find(a => a === d[`${p}_sonne`] && a !== 'zeiten') ?? '')
+                        : art === 'mond'
+                          ? (MOND_ANSICHTEN.find(a => a === d[`${p}_mond`]) ?? 'phase')
+                          : '',
             ...dpAus(d, `${p}_`, art === 'messwerte' ? 'leer' : art),
             zeilen: Array.from({ length: ZEILEN }, (_, j) => ({
                 name: s(d[`${p}_z${j}_name`]).slice(0, 40),
@@ -658,7 +707,7 @@ function kachelFelder(
             type: 'select',
             attr: 'art',
             label: t('Inhalt', 'Content'),
-            options: artAuswahl(['leer']),
+            options: artAuswahl(['leer', ...NUR_START]),
             default: 'schalter',
             xs: 12,
             sm: 6,

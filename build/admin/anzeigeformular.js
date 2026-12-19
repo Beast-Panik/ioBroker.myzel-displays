@@ -34,6 +34,7 @@ const ART_NAMEN = {
   tafel: t("Abfahrten (Livehub)", "Departures (Livehub)"),
   messwerte: t("Messwerte", "Measurements"),
   sonne: t("Sonne", "Sun"),
+  mond: t("Mond", "Moon"),
   radio: t("Radio", "Radio"),
   text: t("Text oder Wert", "Text or value"),
   schalter: t("Schalter", "Switch"),
@@ -44,6 +45,19 @@ const ART_NAMEN = {
   abfall: t("Abfallkalender", "Waste calendar")
 };
 const NUR_KACHEL = ["thermostat", "rollladen", "nachrichten"];
+const NUR_START = ["mond"];
+const SONNEN_NAMEN = {
+  zeiten: t("Auf- und Untergang", "Sunrise and sunset"),
+  kurve: t("H\xF6henkurve \xFCber 24 Stunden", "Elevation curve over 24 hours"),
+  ring: t("24-Stunden-Ring", "24-hour ring")
+};
+const MOND_NAMEN = {
+  phase: t("Phase", "Phase"),
+  woche: t("Woche", "Week"),
+  monat: t("Mondmonat", "Lunar month"),
+  bahn: t("Bahn am Himmel", "Path across the sky"),
+  himmel: t("Sonne und Mond", "Sun and moon")
+};
 const artAuswahl = (ohne = []) => import_einstellungen.ARTEN.filter((a) => !ohne.includes(a)).map((a) => ({ label: ART_NAMEN[a], value: a }));
 function tafelAuswahl(katalog) {
   return [
@@ -96,6 +110,7 @@ const MIT_TITEL = [
   "tafel",
   "messwerte",
   "sonne",
+  "mond",
   "text",
   "schalter",
   "licht",
@@ -135,7 +150,7 @@ function platzFelder(i, tafeln, tonnen) {
     [art]: {
       type: "select",
       label: t("Inhalt", "Content"),
-      options: artAuswahl(NUR_KACHEL),
+      options: artAuswahl([...NUR_KACHEL]),
       xs: 12,
       sm: 4,
       md: 3,
@@ -164,6 +179,24 @@ function platzFelder(i, tafeln, tonnen) {
       label: t("Tonne", "Bin"),
       options: tonnen,
       hidden: ist(art, "abfall"),
+      xs: 12,
+      sm: 4,
+      md: 4
+    },
+    [`${p}_sonne`]: {
+      type: "select",
+      label: t("Ansicht", "View"),
+      options: import_einstellungen.SONNEN_ANSICHTEN.map((a) => ({ label: SONNEN_NAMEN[a], value: a })),
+      hidden: ist(art, "sonne"),
+      xs: 12,
+      sm: 4,
+      md: 4
+    },
+    [`${p}_mond`]: {
+      type: "select",
+      label: t("Ansicht", "View"),
+      options: import_einstellungen.MOND_ANSICHTEN.map((a) => ({ label: MOND_NAMEN[a], value: a })),
+      hidden: ist(art, "mond"),
       xs: 12,
       sm: 4,
       md: 4
@@ -460,6 +493,8 @@ function formular(e, katalog, raster = import_einstellungen.RASTER_VORGABE, vors
       [`${p}_titel`]: q.titel,
       [`${p}_tafel`]: q.art === "tafel" ? q.tafel || "#1" : "#1",
       [`${p}_tonne`]: q.art === "abfall" ? q.tafel : "",
+      [`${p}_sonne`]: q.art === "sonne" && import_einstellungen.SONNEN_ANSICHTEN.find((a) => a === q.tafel) || "zeiten",
+      [`${p}_mond`]: q.art === "mond" && import_einstellungen.MOND_ANSICHTEN.find((a) => a === q.tafel) || "phase",
       ...dpDaten(`${p}_`, q)
     });
     q.zeilen.forEach((z, j) => {
@@ -516,12 +551,13 @@ const zahl = (w, min, max, sonst) => {
 function ausFormular(d, alt, verschluessele) {
   var _a;
   const start = import_einstellungen.PLAETZE.map((_, i) => {
+    var _a2, _b;
     const p = `p${i}`;
     const art = import_einstellungen.ARTEN.includes(d[`${p}_art`]) ? d[`${p}_art`] : "leer";
     return {
       art,
       titel: s(d[`${p}_titel`]).slice(0, 40),
-      tafel: art === "tafel" ? s(d[`${p}_tafel`]) : art === "abfall" ? s(d[`${p}_tonne`]) : "",
+      tafel: art === "tafel" ? s(d[`${p}_tafel`]) : art === "abfall" ? s(d[`${p}_tonne`]) : art === "sonne" ? (_a2 = import_einstellungen.SONNEN_ANSICHTEN.find((a) => a === d[`${p}_sonne`] && a !== "zeiten")) != null ? _a2 : "" : art === "mond" ? (_b = import_einstellungen.MOND_ANSICHTEN.find((a) => a === d[`${p}_mond`])) != null ? _b : "phase" : "",
       ...dpAus(d, `${p}_`, art === "messwerte" ? "leer" : art),
       zeilen: Array.from({ length: import_einstellungen.ZEILEN }, (_2, j) => ({
         name: s(d[`${p}_z${j}_name`]).slice(0, 40),
@@ -602,7 +638,7 @@ function kachelFelder(raster, tafeln, tonnen, feeds) {
       type: "select",
       attr: "art",
       label: t("Inhalt", "Content"),
-      options: artAuswahl(["leer"]),
+      options: artAuswahl(["leer", ...NUR_START]),
       default: "schalter",
       xs: 12,
       sm: 6,
