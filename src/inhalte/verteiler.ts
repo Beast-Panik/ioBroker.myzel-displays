@@ -723,6 +723,7 @@ export class Verteiler {
                     schritt: max - min > 40 ? 1 : 0.5,
                     einheit: (i2?.einheit || i?.einheit || '°C').slice(0, 8),
                     schreibbar: !!q.dp2 && (i2?.schreibbar ?? false),
+                    ...(q.tafel === 'regler' ? { regler: true } : {}),
                 };
             }
             case 'rollladen': {

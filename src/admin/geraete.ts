@@ -20,7 +20,17 @@ import { schluesselText } from '../displays/kopplungsschluessel';
 import { leseAbbild, vergleicheVersion } from '../firmware/abbild';
 import { type Mitgeliefert, neuereFuer } from '../firmware/mitgeliefert';
 import type { Firmwareverteilung } from '../firmware/verteilung';
-import { RASTER_VORGABE, einstellungenAus } from '../inhalte/einstellungen';
+import { RASTER_VORGABE, SEITEN_MAX, einstellungenAus } from '../inhalte/einstellungen';
+import {
+    type Seitenvorlage,
+    kachelnText,
+    seiteAus,
+    seiteEinsetzen,
+    seitenText,
+    seitenVon,
+    vorlageSpeichern,
+    vorlagenAus,
+} from '../inhalte/seiten';
 import type { Quellstand, Verteiler } from '../inhalte/verteiler';
 import { ausFormular, formular } from './anzeigeformular';
 
@@ -119,6 +129,30 @@ const T = {
         de: 'Zum Beispiel der Raum. Leer: die Kennung. Die Kennung selbst bleibt gleich.',
     },
     vonDisplay: { en: 'From display', de: 'Von Display' },
+    seiten: { en: 'Copy pages and templates', de: 'Seiten kopieren und Vorlagen' },
+    seitenWas: { en: 'What to do', de: 'Was tun' },
+    seiteKopieren: { en: 'Copy a page to other displays', de: 'Seite auf andere Displays kopieren' },
+    vorlageSpeichern: { en: 'Save a page as template', de: 'Seite als Vorlage speichern' },
+    vorlageEinsetzen: { en: 'Insert a template on this display', de: 'Vorlage auf diesem Display einsetzen' },
+    vorlageLoeschen: { en: 'Delete a template', de: 'Vorlage löschen' },
+    welcheSeite: { en: 'Page of this display', de: 'Seite dieses Displays' },
+    anDisplays: { en: 'To displays', de: 'Auf Displays' },
+    vorlagenName: {
+        en: 'Name of the template (empty: title of the page)',
+        de: 'Name der Vorlage (leer: Titel der Seite)',
+    },
+    welcheVorlage: { en: 'Template', de: 'Vorlage' },
+    wohin: { en: 'Where', de: 'Wohin' },
+    alsNeueSeite: { en: 'As new page at the end', de: 'Als neue Seite am Ende' },
+    seitenHinweis: {
+        en: 'Pages are the tile pages; the home page stays as it is. Copies use the same data points, adjust them afterwards under "Set up display". Templates are available for all displays of this instance.',
+        de: 'Gemeint sind die Kachelseiten, die Startseite bleibt, wie sie ist. Kopien nutzen dieselben Datenpunkte, anpassen lässt sich danach alles unter „Anzeige einrichten“. Vorlagen stehen allen Displays dieser Instanz zur Verfügung.',
+    },
+    keineSeiten: {
+        en: 'This display has no tile pages yet and there are no templates.',
+        de: 'Dieses Display hat noch keine Kachelseiten, und es gibt keine Vorlagen.',
+    },
+    keinZiel: { en: 'No display selected, nothing copied.', de: 'Kein Display gewählt, nichts kopiert.' },
     keinAnderes: { en: 'There is no other display.', de: 'Es gibt kein anderes Display.' },
     neustart: { en: 'Restart', de: 'Neu starten' },
     bluetooth: { en: 'Search Bluetooth sensors', de: 'Bluetooth-Sensoren suchen' },
@@ -158,6 +192,11 @@ const MONITOR = `data:image/svg+xml;base64,${Buffer.from(
 // Der Gerätemanager hat kein Kopiersymbol; grau, damit es im hellen und dunklen Admin sichtbar ist
 const KOPIEREN = `data:image/svg+xml;base64,${Buffer.from(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+).toString('base64')}`;
+
+// Kachelseite: Rahmen mit vier Kacheln
+const SEITEN = `data:image/svg+xml;base64,${Buffer.from(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>',
 ).toString('base64')}`;
 
 // Wie die eingebauten Symbole des Gerätemanagers
@@ -367,6 +406,12 @@ export class Verwaltung {
                     handler: (geraet, ctx) => this.uebernehmen(geraet, ctx),
                 },
                 {
+                    id: 'seiten',
+                    icon: SEITEN,
+                    description: T.seiten,
+                    handler: (geraet, ctx) => this.seiten(geraet, ctx),
+                },
+                {
                     id: 'neustart',
                     icon: 'refresh',
                     description: T.neustart,
@@ -506,6 +551,230 @@ export class Verwaltung {
             }
             await b.ablage.setzeAnzeige(id, einstellungenAus(await b.ablage.anzeige(von)));
             await ctx.showMessage({ de: `Einstellungen von ${von} übernommen.`, en: `Settings copied from ${von}.` });
+            return KEINE_AENDERUNG;
+        });
+    }
+
+    // Einzelne Kachelseiten auf andere Displays kopieren, als Vorlage speichern und Vorlagen einsetzen
+    public seiten(id: string, ctx: ActionContext): Promise<DeviceRefreshResponse<string>> {
+        return this.sicher(ctx, 'Seiten kopieren', KEINE_AENDERUNG, async b => {
+            const a = b.ablage;
+            if (!a.anzeige || !a.setzeAnzeige || !a.vorlagen || !a.setzeVorlagen) {
+                return KEINE_AENDERUNG;
+            }
+            const e = einstellungenAus(await a.anzeige(id));
+            const seiten = seitenVon(e).filter(s => s.kacheln > 0);
+            const vorlagen = vorlagenAus(await a.vorlagen());
+            const andere = (await a.alle()).filter(x => x !== id);
+            const benannt = await Promise.all(
+                andere.map(async x => {
+                    const n = a.name ? await a.name(x) : x;
+                    return n === x ? x : `${n} (${x})`;
+                }),
+            );
+            const aktionen = [
+                ...(seiten.length > 0 && andere.length > 0 ? [{ value: 'kopieren', label: T.seiteKopieren }] : []),
+                ...(seiten.length > 0 ? [{ value: 'speichern', label: T.vorlageSpeichern }] : []),
+                ...(vorlagen.length > 0
+                    ? [
+                          { value: 'einsetzen', label: T.vorlageEinsetzen },
+                          { value: 'loeschen', label: T.vorlageLoeschen },
+                      ]
+                    : []),
+            ];
+            if (aktionen.length === 0) {
+                await ctx.showMessage(seiten.length > 0 ? T.keinAnderes : T.keineSeiten);
+                return KEINE_AENDERUNG;
+            }
+            const bei = (...was: string[]): string => `![${was.map(w => `'${w}'`).join(',')}].includes(data.aktion)`;
+            const gleich = (x: string): Text => ({ de: x, en: x });
+            const items: Record<string, ConfigItemAny> = {
+                aktion: { type: 'select', label: T.seitenWas, options: aktionen, xs: 12 },
+                seite: {
+                    type: 'select',
+                    label: T.welcheSeite,
+                    options: seiten.map(s => ({ value: String(s.nr), label: seitenText(s) })),
+                    hidden: bei('kopieren', 'speichern'),
+                    xs: 12,
+                },
+                _ziele: { type: 'header', text: T.anDisplays, size: 5, hidden: bei('kopieren'), xs: 12 },
+                ...Object.fromEntries(
+                    benannt.map((n, i) => [
+                        `ziel${i}`,
+                        { type: 'checkbox', label: gleich(n), hidden: bei('kopieren'), xs: 12, sm: 6 },
+                    ]),
+                ),
+                name: { type: 'text', label: T.vorlagenName, maxLength: 40, hidden: bei('speichern'), xs: 12 },
+                vorlage: {
+                    type: 'select',
+                    label: T.welcheVorlage,
+                    options: vorlagen.map(v => ({
+                        value: v.name,
+                        label: {
+                            de: `${v.name} (${kachelnText(v.kacheln.length).de})`,
+                            en: `${v.name} (${kachelnText(v.kacheln.length).en})`,
+                        },
+                    })),
+                    hidden: bei('einsetzen', 'loeschen'),
+                    xs: 12,
+                },
+                wohin: {
+                    type: 'select',
+                    label: T.wohin,
+                    options: [
+                        { value: 'neu', label: T.alsNeueSeite },
+                        ...Array.from({ length: SEITEN_MAX }, (_, i) => ({
+                            value: String(i + 1),
+                            label: { de: `Seite ${i + 1} ersetzen`, en: `Replace page ${i + 1}` },
+                        })),
+                    ],
+                    hidden: bei('kopieren', 'einsetzen'),
+                    xs: 12,
+                },
+                _hinweis: { type: 'staticText', text: T.seitenHinweis, xs: 12, newLine: true },
+            };
+            const antwort = await ctx.showForm(panel(items), {
+                data: {
+                    aktion: aktionen[0].value,
+                    seite: String(seiten[0]?.nr ?? ''),
+                    name: '',
+                    vorlage: vorlagen[0]?.name ?? '',
+                    wohin: 'neu',
+                },
+                title: T.seiten,
+            });
+            if (!antwort) {
+                return KEINE_AENDERUNG;
+            }
+            const aktion = String(antwort.aktion ?? '');
+            const nr = Number(antwort.seite);
+            const seite = seiten.find(s => s.nr === nr);
+            const wohinRoh = String(antwort.wohin ?? 'neu');
+            const wohin = wohinRoh === 'neu' ? 'neu' : Number(wohinRoh);
+            const vorlage = vorlagen.find(v => v.name === antwort.vorlage);
+
+            if (aktion === 'kopieren' && seite) {
+                const ziele = andere.filter((_, i) => antwort[`ziel${i}`] === true);
+                if (ziele.length === 0) {
+                    await ctx.showMessage(T.keinZiel);
+                    return KEINE_AENDERUNG;
+                }
+                const v = seiteAus(e, seite.nr);
+                const plan = await Promise.all(
+                    ziele.map(async z => {
+                        const stand = await a.stand(z);
+                        const raster =
+                            stand.art === 'da' ? (stand.daten.geraet.raster ?? RASTER_VORGABE) : RASTER_VORGABE;
+                        const draussen = v.kacheln.filter(k => k.x > raster.spalten || k.y > raster.zeilen).length;
+                        const name = benannt[andere.indexOf(z)];
+                        return {
+                            z,
+                            name,
+                            draussen,
+                            r: seiteEinsetzen(einstellungenAus(await a.anzeige?.(z)), v, wohin),
+                        };
+                    }),
+                );
+                const ersetzen = plan.flatMap(p =>
+                    'e' in p.r && p.r.ersetzt > 0 ? [{ name: p.name, nr: p.r.nr, k: kachelnText(p.r.ersetzt) }] : [],
+                );
+                if (
+                    ersetzen.length > 0 &&
+                    !(await ctx.showConfirmation({
+                        de: `Ersetzt wird: ${ersetzen.map(x => `${x.name}: Seite ${x.nr} (${x.k.de})`).join('; ')}. Fortfahren?`,
+                        en: `This replaces: ${ersetzen.map(x => `${x.name}: page ${x.nr} (${x.k.en})`).join('; ')}. Continue?`,
+                    }))
+                ) {
+                    return KEINE_AENDERUNG;
+                }
+                const zeilen: { de: string[]; en: string[] } = { de: [], en: [] };
+                for (const p of plan) {
+                    if ('fehler' in p.r) {
+                        zeilen.de.push(`${p.name} nicht kopiert: ${p.r.fehler.de}`);
+                        zeilen.en.push(`${p.name} not copied: ${p.r.fehler.en}`);
+                        continue;
+                    }
+                    await a.setzeAnzeige(p.z, p.r.e);
+                    const raus = kachelnText(p.draussen);
+                    zeilen.de.push(
+                        `Auf ${p.name} als Seite ${p.r.nr} kopiert.${p.draussen > 0 ? ` ${raus.de} außerhalb des Rasters, nicht sichtbar.` : ''}`,
+                    );
+                    zeilen.en.push(
+                        `Copied to ${p.name} as page ${p.r.nr}.${p.draussen > 0 ? ` ${raus.en} outside the grid, not visible.` : ''}`,
+                    );
+                }
+                this.o.log.info(`Seite ${seite.nr} von ${id} kopiert auf ${plan.length} Display(s)`);
+                const st = seitenText(seite);
+                await ctx.showMessage({
+                    de: `${st.de}: ${zeilen.de.join(' ')}`,
+                    en: `${st.en}: ${zeilen.en.join(' ')}`,
+                });
+                return KEINE_AENDERUNG;
+            }
+
+            if (aktion === 'speichern' && seite) {
+                const name = (String(antwort.name ?? '').trim() || seite.titel || `Seite ${seite.nr}`).slice(0, 40);
+                if (
+                    vorlagen.some(v => v.name === name) &&
+                    !(await ctx.showConfirmation({
+                        de: `Die Vorlage „${name}“ gibt es schon. Ersetzen?`,
+                        en: `The template "${name}" already exists. Replace it?`,
+                    }))
+                ) {
+                    return KEINE_AENDERUNG;
+                }
+                const r = vorlageSpeichern(vorlagen, seiteAus(e, seite.nr, name));
+                if ('fehler' in r) {
+                    await ctx.showMessage(r.fehler);
+                    return KEINE_AENDERUNG;
+                }
+                await a.setzeVorlagen(r.vorlagen);
+                const st = seitenText(seite);
+                await ctx.showMessage({
+                    de: `${st.de} als Vorlage „${name}“ gespeichert.`,
+                    en: `${st.en} saved as template "${name}".`,
+                });
+                return KEINE_AENDERUNG;
+            }
+
+            if (aktion === 'einsetzen' && vorlage) {
+                const r = seiteEinsetzen(e, vorlage, wohin);
+                if ('fehler' in r) {
+                    await ctx.showMessage(r.fehler);
+                    return KEINE_AENDERUNG;
+                }
+                if (
+                    r.ersetzt > 0 &&
+                    !(await ctx.showConfirmation({
+                        de: `Seite ${r.nr} (${kachelnText(r.ersetzt).de}) wird durch die Vorlage ersetzt. Fortfahren?`,
+                        en: `Page ${r.nr} (${kachelnText(r.ersetzt).en}) will be replaced by the template. Continue?`,
+                    }))
+                ) {
+                    return KEINE_AENDERUNG;
+                }
+                await a.setzeAnzeige(id, r.e);
+                await ctx.showMessage({
+                    de: `Vorlage „${vorlage.name}“ als Seite ${r.nr} eingesetzt.`,
+                    en: `Template "${vorlage.name}" inserted as page ${r.nr}.`,
+                });
+                return KEINE_AENDERUNG;
+            }
+
+            if (aktion === 'loeschen' && vorlage) {
+                if (
+                    !(await ctx.showConfirmation({
+                        de: `Vorlage „${vorlage.name}“ löschen?`,
+                        en: `Delete template "${vorlage.name}"?`,
+                    }))
+                ) {
+                    return KEINE_AENDERUNG;
+                }
+                await a.setzeVorlagen(vorlagen.filter((v: Seitenvorlage) => v.name !== vorlage.name));
+                await ctx.showMessage({
+                    de: `Vorlage „${vorlage.name}“ gelöscht.`,
+                    en: `Template "${vorlage.name}" deleted.`,
+                });
+            }
             return KEINE_AENDERUNG;
         });
     }

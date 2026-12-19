@@ -1,8 +1,8 @@
 {
   "name": "iobroker.myzel-displays",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "private": true,
-  "description": "Versorgt die Myzel-Displays mit Inhalten aus ioBroker",
+  "description": "Supplies the Myzel displays with content from ioBroker",
   "author": {
     "name": "Beast-Panik",
     "email": "55361239+Beast-Panik@users.noreply.github.com"

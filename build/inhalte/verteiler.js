@@ -609,7 +609,8 @@ class Verteiler {
           max: Math.min(max, min + 100),
           schritt: max - min > 40 ? 1 : 0.5,
           einheit: ((i2 == null ? void 0 : i2.einheit) || (i == null ? void 0 : i.einheit) || "\xB0C").slice(0, 8),
-          schreibbar: !!q.dp2 && ((_i = i2 == null ? void 0 : i2.schreibbar) != null ? _i : false)
+          schreibbar: !!q.dp2 && ((_i = i2 == null ? void 0 : i2.schreibbar) != null ? _i : false),
+          ...q.tafel === "regler" ? { regler: true } : {}
         };
       }
       case "rollladen": {

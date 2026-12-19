@@ -127,6 +127,8 @@ export interface Thermostat {
     schritt: number;
     einheit: string;
     schreibbar: boolean;
+    // auf der Kachel ein Regler statt − und +
+    regler?: boolean;
 }
 
 export interface Rollladen {

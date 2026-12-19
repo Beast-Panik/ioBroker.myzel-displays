@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.14",
+        "version": "0.1.15",
         "news": {
+            "0.1.15": {
+                "en": "Copy single tile pages to other displays and save them as templates; thermostat tiles with buttons or slider; swipe from the left or right edge goes back (Tab5 firmware 0.10.22)",
+                "de": "Einzelne Kachelseiten auf andere Displays kopieren und als Vorlage speichern; Heizungskacheln mit Knöpfen oder Regler; Wischen vom linken oder rechten Rand geht zurück (Tab5-Firmware 0.10.22)"
+            },
             "0.1.14": {
                 "en": "The ticker in the top bar can show news, the weather from today to the day after tomorrow with symbols, or both (Tab5 firmware 0.10.21)",
                 "de": "Die Laufschrift in der oberen Zeile zeigt wahlweise Nachrichten, das Wetter von heute bis übermorgen mit Symbolen oder beides (Tab5-Firmware 0.10.21)"

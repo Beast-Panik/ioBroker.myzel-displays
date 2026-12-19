@@ -30,7 +30,7 @@ export interface Zeile {
 // Woher ein Inhalt kommt. Welche Felder zählen, hängt von der Art ab:
 // tafel: tafel (Livehub-Kennung oder #n für die n-te Tafel des Kontos);
 // messwerte: zeilen; text: dp (Wert), dp2 (Info); schalter: dp; licht: dp (an), dp2 (Helligkeit), dp3 (Weißton),
-// dp4 (Farbe); thermostat: dp (Ist), dp2 (Soll); rollladen: dp (Position, 100 = offen), dp2 (Stopp);
+// dp4 (Farbe); thermostat: dp (Ist), dp2 (Soll), tafel = „regler“ für einen Regler statt − und +; rollladen: dp (Position, 100 = offen), dp2 (Stopp);
 // nachrichten: die Schlagzeilen der RSS-Quellen; abfall: tafel = Kennung der Tonne, leer = alle Tonnen.
 export interface Quelle {
     art: Art;

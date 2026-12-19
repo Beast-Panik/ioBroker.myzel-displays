@@ -511,6 +511,7 @@ export function formular(
             tafel: q.art === 'tafel' ? q.tafel || '#1' : '#1',
             tonne: q.art === 'abfall' ? q.tafel : '',
             feed: q.art === 'nachrichten' ? q.tafel : '',
+            bedienung: q.art === 'thermostat' && q.tafel === 'regler' ? 'regler' : 'knoepfe',
             ...dpDaten(
                 '',
                 q.art === 'messwerte' ? { ...q, dp: q.zeilen[0]?.dp ?? '', dp2: q.zeilen[0]?.dp2 ?? '' } : q,
@@ -577,7 +578,9 @@ export function ausFormular(
                   ? s(k.tonne)
                   : art === 'nachrichten'
                     ? s(k.feed).slice(0, 40)
-                    : '';
+                    : art === 'thermostat' && s(k.bedienung) === 'regler'
+                      ? 'regler'
+                      : '';
         return {
             seite: zahl(k.seite, 1, SEITEN_MAX, 1),
             x: zahl(k.x, 1, 12, 1),
@@ -700,6 +703,20 @@ function kachelFelder(
             options: feeds,
             default: '',
             hidden: ist('art', 'nachrichten'),
+            xs: 12,
+            sm: 6,
+            md: 4,
+        },
+        {
+            type: 'select',
+            attr: 'bedienung',
+            label: t('Bedienung auf der Kachel', 'Control on the tile'),
+            options: [
+                { label: t('Knöpfe − und +', 'Buttons − and +'), value: 'knoepfe' },
+                { label: t('Regler', 'Slider'), value: 'regler' },
+            ],
+            default: 'knoepfe',
+            hidden: ist('art', 'thermostat'),
             xs: 12,
             sm: 6,
             md: 4,

@@ -342,6 +342,7 @@ describe('Verteiler', () => {
             k(2, { ...leereQuelle('thermostat'), dp: 'h.ist', dp2: 'h.soll' }),
             k(3, { ...leereQuelle('rollladen'), titel: 'Küche', dp: 'r.pos', dp2: 'r.stopp' }),
             k(4, leereQuelle('nachrichten')),
+            { ...k(1, { ...leereQuelle('thermostat'), titel: 'Flur', dp2: 'h.soll', tafel: 'regler' }), y: 2 },
         ];
         const { v, daten, gesendet, ziel } = aufbau(e);
         const setze = (dp: string, val: unknown, info: Partial<Datenpunktinfo>): void => {
@@ -379,6 +380,7 @@ describe('Verteiler', () => {
             einheit: '°C',
             schreibbar: true,
         });
+        expect(i.k4).to.deep.include({ art: 'thermostat', titel: 'Flur', ist: null, soll: 21, regler: true });
         expect(i.k2).to.deep.equal({ art: 'rollladen', titel: 'Küche', position: 30, stopp: true, schreibbar: true });
         expect(i.k3).to.deep.equal({
             art: 'nachrichten',
@@ -561,7 +563,7 @@ describe('Einstellungen der Anzeige', () => {
             kopf: '1 · Licht „Decke“ · Seite 1, Spalte 2, Zeile 3',
             licht_dp3: 'l.ct',
         });
-        expect(kacheln[1]).to.deep.include({ thermostat_dp: 'h.i', thermostat_dp2: 'h.s' });
+        expect(kacheln[1]).to.deep.include({ thermostat_dp: 'h.i', thermostat_dp2: 'h.s', bedienung: 'knoepfe' });
         expect(kacheln[2]).to.deep.include({ feed: 'tagesschau' });
         const akkordeon = JSON.stringify(schema);
         expect(akkordeon).to.include('"type":"accordion"').and.include('"value":"heise"');
@@ -572,6 +574,12 @@ describe('Einstellungen der Anzeige', () => {
         expect(zurueck).to.deep.equal(e);
         const mitKennwort = ausFormular({ ...data, kameraPasswort: 'neu' }, e, t => `v(${t})`);
         expect(mitKennwort.anzeige.kameraPasswort).to.equal('v(neu)');
+        // Regler statt Knöpfen: hin und zurück
+        const mitRegler = structuredClone(data);
+        (mitRegler.kacheln as Record<string, unknown>[])[1].bedienung = 'regler';
+        const regler = einstellungenAus(ausFormular(mitRegler, e, t => t));
+        expect(regler.kacheln[1].quelle.tafel).to.equal('regler');
+        expect((formular(regler, []).data.kacheln as Record<string, unknown>[])[1].bedienung).to.equal('regler');
     });
 });
 

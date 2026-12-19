@@ -675,6 +675,10 @@
                 },
                 "schreibbar": {
                     "type": "boolean"
+                },
+                "regler": {
+                    "description": "Auf der Kachel ein Regler statt − und + (Tab5 ab 0.10.22)",
+                    "type": "boolean"
                 }
             }
         },

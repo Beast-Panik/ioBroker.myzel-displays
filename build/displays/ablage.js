@@ -193,6 +193,18 @@ class IoBrokerAblage {
     }
     await this.adapter.setObjectAsync(`displays.${id}`, { ...o, native: { ...o.native, anzeige } });
   }
+  async vorlagen() {
+    var _a;
+    const o = await this.adapter.getObjectAsync("vorlagen");
+    return (_a = o == null ? void 0 : o.native) == null ? void 0 : _a.seiten;
+  }
+  async setzeVorlagen(vorlagen) {
+    await this.adapter.setObjectAsync("vorlagen", {
+      type: "folder",
+      common: { name: { de: "Seitenvorlagen", en: "Page templates" } },
+      native: { seiten: vorlagen }
+    });
+  }
   async schreibeWerte(id, werte) {
     for (const [name, wert] of Object.entries(werte)) {
       await this.adapter.setStateChangedAsync(`displays.${id}.${name}`, wert, true);

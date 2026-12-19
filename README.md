@@ -1,16 +1,25 @@
 # ioBroker.myzel-displays
 
-Adapter, der die Myzel-Displays mit Inhalten aus ioBroker versorgt und sie verwaltet. Zuerst nur das M5Stack Tab5. Nur für den Eigenbetrieb, nicht im offiziellen ioBroker-Repository. Fertige Stände samt `build/` liegen auf GitHub unter `Beast-Panik/ioBroker.myzel-displays`; von dort installiert ioBroker den Adapter.
+Adapter that supplies the Myzel displays with content from ioBroker and manages them. Currently for the M5Stack Tab5. For personal use only, not part of the official ioBroker repository. Released versions including `build/` are published on GitHub at `Beast-Panik/ioBroker.myzel-displays`; ioBroker installs the adapter from there.
 
-Konzept und Entscheidungen: KONZEPT-DISPLAYS.md, Abschnitt 0 (Neuausrichtung vom 9. 12. 2026), Grundsätze in KONZEPT.md.
+Languages: English, with German supported as a second language. The admin pages are available in English and German; the interface on the display itself is German.
 
-## Stand
+## Features
 
-0.1.0: Erste funktionsfähige Version. Displays koppeln (Code oder Schlüssel), Startseite und Kachelseiten im Material Design einrichten, Radio und Durchsagen, Sensoren der Displays, Firmware-Updates über WLAN. Eingerichtet werden die Displays in der Geräteverwaltung des Admin (Instanz `myzel-displays.0`, Zahnrad auf der Karte des Displays), nicht in den Instanz-Einstellungen.
+- Pair displays with a code or a key; they find the adapter via mDNS.
+- Set up each display in the device manager of the admin (instance `myzel-displays.0`, gear icon on the card of the display), not in the instance settings: home page with fixed places, up to eight tile pages in Material Design, screen schedule and brightness.
+- Content for places and tiles: weather, departure boards, sun times, radio and announcements, text, switches, lights (brightness, colour temperature, colour), thermostats, roller shutters, sensor values, news (RSS) and waste collection.
+- Thermostat tiles can be controlled with − and + buttons or with a slider.
+- The ticker in the top bar shows news, the weather from today to the day after tomorrow with symbols, or both.
+- Copy single tile pages to other displays, save pages as templates and insert templates on any display of the instance.
+- Firmware updates over Wi-Fi: the signed firmware comes with the adapter, the display checks the signature itself.
+- Sensors of the displays as data points, Bluetooth proxy for sensors nearby.
 
-0.0.1: Gerüst aus `@iobroker/create-adapter` 3.1.5 mit den Einstellungen des App-Adapters, noch ohne Funktion.
+## Changelog
 
-## Entwickeln
+See `news` in `io-package.json`.
+
+## Development
 
 ```bash
 npm ci
@@ -19,4 +28,4 @@ npm run lint
 npm run build
 ```
 
-Auf GitHub übertragen: `dev/adapter-auf-github.sh main myzel-displays` im Wurzelordner des Repositorys.
+Publish to GitHub: `dev/adapter-auf-github.sh main myzel-displays` in the root folder of the repository.

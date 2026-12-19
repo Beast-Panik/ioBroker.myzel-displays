@@ -487,6 +487,7 @@ function formular(e, katalog, raster = import_einstellungen.RASTER_VORGABE, vors
       tafel: q.art === "tafel" ? q.tafel || "#1" : "#1",
       tonne: q.art === "abfall" ? q.tafel : "",
       feed: q.art === "nachrichten" ? q.tafel : "",
+      bedienung: q.art === "thermostat" && q.tafel === "regler" ? "regler" : "knoepfe",
       ...dpDaten(
         "",
         q.art === "messwerte" ? { ...q, dp: (_c = (_b = q.zeilen[0]) == null ? void 0 : _b.dp) != null ? _c : "", dp2: (_e = (_d = q.zeilen[0]) == null ? void 0 : _d.dp2) != null ? _e : "" } : q
@@ -540,7 +541,7 @@ function ausFormular(d, alt, verschluessele) {
     } else {
       Object.assign(q, dps);
     }
-    q.tafel = art === "tafel" ? s(k.tafel) || "#1" : art === "abfall" ? s(k.tonne) : art === "nachrichten" ? s(k.feed).slice(0, 40) : "";
+    q.tafel = art === "tafel" ? s(k.tafel) || "#1" : art === "abfall" ? s(k.tonne) : art === "nachrichten" ? s(k.feed).slice(0, 40) : art === "thermostat" && s(k.bedienung) === "regler" ? "regler" : "";
     return {
       seite: zahl(k.seite, 1, import_einstellungen.SEITEN_MAX, 1),
       x: zahl(k.x, 1, 12, 1),
@@ -646,6 +647,20 @@ function kachelFelder(raster, tafeln, tonnen, feeds) {
       options: feeds,
       default: "",
       hidden: ist("art", "nachrichten"),
+      xs: 12,
+      sm: 6,
+      md: 4
+    },
+    {
+      type: "select",
+      attr: "bedienung",
+      label: t("Bedienung auf der Kachel", "Control on the tile"),
+      options: [
+        { label: t("Kn\xF6pfe \u2212 und +", "Buttons \u2212 and +"), value: "knoepfe" },
+        { label: t("Regler", "Slider"), value: "regler" }
+      ],
+      default: "knoepfe",
+      hidden: ist("art", "thermostat"),
       xs: 12,
       sm: 6,
       md: 4

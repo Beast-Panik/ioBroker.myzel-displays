@@ -30,6 +30,9 @@ export interface Displayablage {
     // Name des Displays (common.name des Geräteobjekts), Vorgabe die Kennung
     name?(id: string): Promise<string>;
     setzeName?(id: string, name: string): Promise<void>;
+    // Seitenvorlagen für alle Displays (native.seiten des Ordners vorlagen), roh
+    vorlagen?(): Promise<unknown>;
+    setzeVorlagen?(vorlagen: unknown): Promise<void>;
 }
 
 export const NAME_LAENGE = 40;
@@ -233,6 +236,19 @@ export class IoBrokerAblage implements Displayablage {
             throw new Error('Display nicht gefunden');
         }
         await this.adapter.setObjectAsync(`displays.${id}`, { ...o, native: { ...o.native, anzeige } });
+    }
+
+    public async vorlagen(): Promise<unknown> {
+        const o = await this.adapter.getObjectAsync('vorlagen');
+        return (o?.native as Record<string, unknown> | undefined)?.seiten;
+    }
+
+    public async setzeVorlagen(vorlagen: unknown): Promise<void> {
+        await this.adapter.setObjectAsync('vorlagen', {
+            type: 'folder',
+            common: { name: { de: 'Seitenvorlagen', en: 'Page templates' } },
+            native: { seiten: vorlagen },
+        });
     }
 
     public async schreibeWerte(id: string, werte: Record<string, ioBroker.StateValue>): Promise<void> {
