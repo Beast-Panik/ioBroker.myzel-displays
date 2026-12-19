@@ -193,12 +193,6 @@ export class Verteiler {
     // Neue Abrufergebnisse: alle Inhalte dieser Art neu rechnen
     public quelleGeaendert(art: 'wetter' | 'tafel' | 'ticker' | 'abfall'): void {
         for (const [id, d] of this.displays) {
-            const quelle = d.e.tickerQuelle;
-            const tickerBetroffen =
-                (art === 'ticker' && quelle !== 'wetter') || (art === 'wetter' && quelle !== 'nachrichten');
-            if (d.e.ticker && tickerBetroffen) {
-                this.vormerken(id, d, 'ticker');
-            }
             for (const [inhalt, q] of d.quellen) {
                 if (q.art === art || (art === 'ticker' && q.art === 'nachrichten')) {
                     this.vormerken(id, d, inhalt);
@@ -449,7 +443,7 @@ export class Verteiler {
         const stand: Stand = {
             t: 'stand',
             start,
-            ticker: e.ticker ? 'ticker' : null,
+            ticker: null, // keine Laufschrift mehr (seit 0.1.17); das Feld bleibt für das Protokoll
             seiten: seiten.filter(s => s.kacheln.length > 0),
             anzeige: {
                 helligkeit: a.helligkeit,
@@ -479,7 +473,7 @@ export class Verteiler {
         };
         d.ziel.sende(stand);
         await this.abosAbgleichen();
-        d.offen = new Set([...d.quellen.keys(), ...(e.ticker ? ['ticker'] : [])]);
+        d.offen = new Set(d.quellen.keys());
         await this.senden(id, d);
     }
 
@@ -508,7 +502,7 @@ export class Verteiler {
         };
         for (const inhaltId of offen) {
             const q = d.quellen.get(inhaltId);
-            const inhalt = inhaltId === 'ticker' ? this.ticker(d.e) : q ? await this.rechne(q) : null;
+            const inhalt = q ? await this.rechne(q) : null;
             const text = JSON.stringify(inhalt);
             if (d.gesendet.get(inhaltId) === text) {
                 continue;
@@ -528,33 +522,6 @@ export class Verteiler {
             groesse += laenge;
         }
         raus();
-    }
-
-    // Laufschrift: Nachrichten (RSS), Wetter heute bis übermorgen oder beides, das Wetter vorn
-    private ticker(e: DisplayEinstellungen): Inhalt {
-        const q = this.o.quellen();
-        if (e.tickerQuelle === 'nachrichten') {
-            return q.tickerFehler && q.ticker.length === 0
-                ? { art: 'ticker', meldungen: [], fehler: q.tickerFehler }
-                : { art: 'ticker', meldungen: q.ticker.slice(0, 30) };
-        }
-        const wetter = (q.wetterTage ?? []).map(wetterMeldung);
-        const wetterFehler = q.ort ? q.wetterFehler : 'kein Ort eingestellt';
-        if (e.tickerQuelle === 'wetter') {
-            return wetter.length === 0 && wetterFehler
-                ? { art: 'ticker', titel: 'Wetter', meldungen: [], fehler: wetterFehler.slice(0, 120) }
-                : { art: 'ticker', titel: 'Wetter', meldungen: wetter };
-        }
-        const meldungen = [...wetter, ...q.ticker].slice(0, 30);
-        const fehler = [
-            wetter.length === 0 ? wetterFehler : undefined,
-            q.ticker.length === 0 ? q.tickerFehler : undefined,
-        ]
-            .filter(Boolean)
-            .join('; ');
-        return meldungen.length === 0 && fehler
-            ? { art: 'ticker', titel: 'Wetter und Nachrichten', meldungen: [], fehler: fehler.slice(0, 120) }
-            : { art: 'ticker', titel: 'Wetter und Nachrichten', meldungen };
     }
 
     private tafelId(tafel: string, q: Quellstand): string | undefined {
@@ -918,14 +885,4 @@ export function abfallInhalt(q: Quelle, stand: Quellstand): Abfall {
         })
         .sort((x, y) => (x.tage ?? 9999) - (y.tage ?? 9999) || x.name.localeCompare(y.name));
     return { art: 'abfall', titel: (q.titel || (alle ? 'Abfall' : tonnen[0].name)).slice(0, 40), tonnen: zeilen };
-}
-
-// Ein Tag als Meldung der Laufschrift: „Heute“ vorn, dahinter Symbol, Höchst- und Tiefstwert und Regenrisiko
-function grad(w: number | null): string {
-    return w === null ? '–' : `${String(w).replace('-', '−')}°`;
-}
-
-export function wetterMeldung(t: Tagwetter): Meldung {
-    const regen = t.regen === null ? '' : ` · Regen ${t.regen} %`;
-    return { quelle: t.name, titel: `${grad(t.max)} / ${grad(t.min)}${regen}`, h: t.h };
 }

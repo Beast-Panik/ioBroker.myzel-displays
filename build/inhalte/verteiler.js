@@ -19,8 +19,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var verteiler_exports = {};
 __export(verteiler_exports, {
   Verteiler: () => Verteiler,
-  abfallInhalt: () => abfallInhalt,
-  wetterMeldung: () => wetterMeldung
+  abfallInhalt: () => abfallInhalt
 });
 module.exports = __toCommonJS(verteiler_exports);
 var import_abfall = require("../quellen/abfall");
@@ -104,11 +103,6 @@ class Verteiler {
   // Neue Abrufergebnisse: alle Inhalte dieser Art neu rechnen
   quelleGeaendert(art) {
     for (const [id, d] of this.displays) {
-      const quelle = d.e.tickerQuelle;
-      const tickerBetroffen = art === "ticker" && quelle !== "wetter" || art === "wetter" && quelle !== "nachrichten";
-      if (d.e.ticker && tickerBetroffen) {
-        this.vormerken(id, d, "ticker");
-      }
       for (const [inhalt, q] of d.quellen) {
         if (q.art === art || art === "ticker" && q.art === "nachrichten") {
           this.vormerken(id, d, inhalt);
@@ -346,7 +340,8 @@ class Verteiler {
     const stand = {
       t: "stand",
       start,
-      ticker: e.ticker ? "ticker" : null,
+      ticker: null,
+      // keine Laufschrift mehr (seit 0.1.17); das Feld bleibt für das Protokoll
       seiten: seiten.filter((s) => s.kacheln.length > 0),
       anzeige: {
         helligkeit: a.helligkeit,
@@ -374,7 +369,7 @@ class Verteiler {
     };
     d.ziel.sende(stand);
     await this.abosAbgleichen();
-    d.offen = /* @__PURE__ */ new Set([...d.quellen.keys(), ...e.ticker ? ["ticker"] : []]);
+    d.offen = new Set(d.quellen.keys());
     await this.senden(id, d);
   }
   vormerken(id, d, inhalt) {
@@ -402,7 +397,7 @@ class Verteiler {
     };
     for (const inhaltId of offen) {
       const q = d.quellen.get(inhaltId);
-      const inhalt = inhaltId === "ticker" ? this.ticker(d.e) : q ? await this.rechne(q) : null;
+      const inhalt = q ? await this.rechne(q) : null;
       const text = JSON.stringify(inhalt);
       if (d.gesendet.get(inhaltId) === text) {
         continue;
@@ -422,25 +417,6 @@ class Verteiler {
       groesse += laenge;
     }
     raus();
-  }
-  // Laufschrift: Nachrichten (RSS), Wetter heute bis übermorgen oder beides, das Wetter vorn
-  ticker(e) {
-    var _a;
-    const q = this.o.quellen();
-    if (e.tickerQuelle === "nachrichten") {
-      return q.tickerFehler && q.ticker.length === 0 ? { art: "ticker", meldungen: [], fehler: q.tickerFehler } : { art: "ticker", meldungen: q.ticker.slice(0, 30) };
-    }
-    const wetter = ((_a = q.wetterTage) != null ? _a : []).map(wetterMeldung);
-    const wetterFehler = q.ort ? q.wetterFehler : "kein Ort eingestellt";
-    if (e.tickerQuelle === "wetter") {
-      return wetter.length === 0 && wetterFehler ? { art: "ticker", titel: "Wetter", meldungen: [], fehler: wetterFehler.slice(0, 120) } : { art: "ticker", titel: "Wetter", meldungen: wetter };
-    }
-    const meldungen = [...wetter, ...q.ticker].slice(0, 30);
-    const fehler = [
-      wetter.length === 0 ? wetterFehler : void 0,
-      q.ticker.length === 0 ? q.tickerFehler : void 0
-    ].filter(Boolean).join("; ");
-    return meldungen.length === 0 && fehler ? { art: "ticker", titel: "Wetter und Nachrichten", meldungen: [], fehler: fehler.slice(0, 120) } : { art: "ticker", titel: "Wetter und Nachrichten", meldungen };
   }
   tafelId(tafel, q) {
     var _a;
@@ -783,17 +759,9 @@ function abfallInhalt(q, stand) {
   });
   return { art: "abfall", titel: (q.titel || (alle ? "Abfall" : tonnen[0].name)).slice(0, 40), tonnen: zeilen };
 }
-function grad(w) {
-  return w === null ? "\u2013" : `${String(w).replace("-", "\u2212")}\xB0`;
-}
-function wetterMeldung(t) {
-  const regen = t.regen === null ? "" : ` \xB7 Regen ${t.regen} %`;
-  return { quelle: t.name, titel: `${grad(t.max)} / ${grad(t.min)}${regen}`, h: t.h };
-}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   Verteiler,
-  abfallInhalt,
-  wetterMeldung
+  abfallInhalt
 });
 //# sourceMappingURL=verteiler.js.map

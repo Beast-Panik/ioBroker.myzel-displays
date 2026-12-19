@@ -20,7 +20,6 @@ var einstellungen_exports = {};
 __export(einstellungen_exports, {
   ARTEN: () => ARTEN,
   KACHELN_MAX: () => KACHELN_MAX,
-  LAUFSCHRIFT_QUELLEN: () => LAUFSCHRIFT_QUELLEN,
   MOND_ANSICHTEN: () => MOND_ANSICHTEN,
   PLAETZE: () => PLAETZE,
   RASTER_VORGABE: () => RASTER_VORGABE,
@@ -56,7 +55,6 @@ const ARTEN = [
 const ZEILEN = 3;
 const SONNEN_ANSICHTEN = ["zeiten", "kurve", "ring"];
 const MOND_ANSICHTEN = ["phase", "woche", "monat", "bahn", "himmel"];
-const LAUFSCHRIFT_QUELLEN = ["nachrichten", "wetter", "beides"];
 const PLAETZE = [
   { name: "Oben links", vorgabe: "wetter" },
   { name: "Oben rechts", vorgabe: "leer" },
@@ -89,8 +87,6 @@ function vorgabe() {
       }
       return q;
     }),
-    ticker: true,
-    tickerQuelle: "nachrichten",
     seitentitel: [],
     kacheln: [],
     anzeige: {
@@ -149,7 +145,6 @@ function quelleAus(w, sonst = leereQuelle()) {
   };
 }
 function einstellungenAus(w) {
-  var _a;
   const v = vorgabe();
   const o = objekt(w);
   const a = objekt(o.anzeige);
@@ -157,8 +152,6 @@ function einstellungenAus(w) {
   const kacheln = Array.isArray(o.kacheln) ? o.kacheln.slice(0, KACHELN_MAX) : [];
   return {
     start: v.start.map((q, i) => i < start.length ? quelleAus(start[i], q) : q),
-    ticker: jaNein(o.ticker, v.ticker),
-    tickerQuelle: (_a = LAUFSCHRIFT_QUELLEN.find((q) => q === o.tickerQuelle)) != null ? _a : v.tickerQuelle,
     seitentitel: (Array.isArray(o.seitentitel) ? o.seitentitel : []).slice(0, SEITEN_MAX).map((t) => text(t, 40)),
     kacheln: kacheln.map((k) => {
       const ko = objekt(k);
@@ -258,7 +251,6 @@ function mitHelligkeit(gespeichert, werte) {
 0 && (module.exports = {
   ARTEN,
   KACHELN_MAX,
-  LAUFSCHRIFT_QUELLEN,
   MOND_ANSICHTEN,
   PLAETZE,
   RASTER_VORGABE,

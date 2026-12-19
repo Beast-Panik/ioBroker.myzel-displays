@@ -200,7 +200,8 @@ const SEITEN = `data:image/svg+xml;base64,${Buffer.from(
 ).toString('base64')}`;
 
 // Wie die eingebauten Symbole des Gerätemanagers
-const FARBE = { gut: '#00ac00', schlecht: '#ff0000', wartet: '#ff9800' };
+// update: Signalfarbe des Firmware-Knopfs, solange eine neuere Firmware mitgeliefert ist
+const FARBE = { gut: '#00ac00', schlecht: '#ff0000', wartet: '#ff9800', update: '#ff9800' };
 
 const KEINE: InstanceRefreshResponse = { refresh: false };
 const GERAETE: DeviceRefreshResponse<string> = { refresh: 'devices' };
@@ -374,7 +375,18 @@ export class Verwaltung {
             identifier: id,
             name,
             icon: MONITOR,
-            model: update ? `${beschreibe(daten.geraet)} · Update ${update}` : beschreibe(daten.geraet),
+            model: update
+                ? {
+                      de: `${beschreibe(daten.geraet)} · Update auf ${update} bereit`,
+                      en: `${beschreibe(daten.geraet)} · update to ${update} ready`,
+                  }
+                : beschreibe(daten.geraet),
+            // eigene Update-Anzeige des Admins (Symbol auf der Karte, Filter „Update verfügbar“)
+            update: {
+                available: !!update,
+                version: daten.geraet.firmware,
+                ...(update ? { newVersion: update } : {}),
+            },
             indicators: [
                 {
                     id: 'online',
@@ -426,7 +438,28 @@ export class Verwaltung {
                 {
                     id: 'firmware',
                     icon: 'update',
-                    description: T.firmware,
+                    // mit Update in Signalfarbe und mit beiden Versionen im Hinweis, sonst wie die anderen Knöpfe
+                    ...(update
+                        ? {
+                              description: {
+                                  de: `Firmware aktualisieren: ${daten.geraet.firmware} → ${update}`,
+                                  en: `Update firmware: ${daten.geraet.firmware} → ${update}`,
+                              },
+                              color: '#ffffff',
+                              backgroundColor: FARBE.update,
+                              // ältere Admins (8.0) werten backgroundColor nicht aus, style aber als sx des Knopfs
+                              style: {
+                                  backgroundColor: FARBE.update,
+                                  color: '#ffffff',
+                                  '&:hover': { backgroundColor: '#e65100' },
+                              },
+                          }
+                        : {
+                              description: {
+                                  de: `Firmware ${daten.geraet.firmware}, aktuell`,
+                                  en: `Firmware ${daten.geraet.firmware}, up to date`,
+                              },
+                          }),
                     handler: (geraet, ctx) => this.firmware(geraet, ctx),
                 },
                 {
@@ -916,17 +949,44 @@ export class Verwaltung {
             const mit = (b.mitgeliefert ? await b.mitgeliefert() : []).filter(
                 m => m.abbild.modell === stand.daten.geraet.modell,
             );
+            const laeuft = stand.daten.geraet.firmware;
+            const neu = neuereFuer(mit, stand.daten.geraet.modell, laeuft);
             const optionen = [
                 ...mit.map(m => {
-                    const text = `${m.abbild.version} (${m.datei})`;
-                    return { label: { de: `Mitgeliefert: ${text}`, en: `Included: ${text}` }, value: `mit:${m.datei}` };
+                    const v = m.abbild.version;
+                    const vgl = vergleicheVersion(v, laeuft);
+                    const art =
+                        vgl > 0
+                            ? { de: 'neu', en: 'new' }
+                            : vgl === 0
+                              ? { de: 'installiert', en: 'installed' }
+                              : { de: 'älter', en: 'older' };
+                    return {
+                        label: { de: `${v} · mitgeliefert, ${art.de}`, en: `${v} · included, ${art.en}` },
+                        value: `mit:${m.datei}`,
+                    };
                 }),
                 { label: T.ausOrdner, value: 'ordner' },
             ];
+            // oben groß: von welcher Version auf welche, oder dass nichts Neueres da ist
+            const kopf = neu
+                ? { de: `Update ${laeuft} → ${neu.abbild.version}`, en: `Update ${laeuft} → ${neu.abbild.version}` }
+                : { de: `Firmware ${laeuft} ist aktuell`, en: `Firmware ${laeuft} is up to date` };
+            const stand2 = neu
+                ? {
+                      de: `Installiert ist ${laeuft}. Mit dem Adapter kommt ${neu.abbild.version}.`,
+                      en: `Installed is ${laeuft}. The adapter brings ${neu.abbild.version}.`,
+                  }
+                : {
+                      de: `Installiert ist ${laeuft}. Der Adapter bringt keine neuere Firmware mit.`,
+                      en: `Installed is ${laeuft}. The adapter brings no newer firmware.`,
+                  };
             const antwort = await ctx.showForm(
                 {
                     type: 'panel',
                     items: {
+                        _kopf: { type: 'header', text: kopf, size: 2, xs: 12 },
+                        _stand: { type: 'staticText', text: stand2, xs: 12 },
                         _hinweis: {
                             type: 'staticText',
                             text: mit.length ? T.firmwareAnleitung : T.keineFirmware,

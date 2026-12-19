@@ -81,7 +81,7 @@
                 },
                 "_rss": {
                     "type": "header",
-                    "text": "News ticker (RSS)",
+                    "text": "News (RSS)",
                     "size": 4,
                     "newLine": true
                 },
@@ -100,7 +100,7 @@
                         {
                             "type": "text",
                             "attr": "name",
-                            "title": "Source in the ticker",
+                            "title": "Name of the source",
                             "width": "25%",
                             "maxLength": 40
                         },

@@ -11,7 +11,8 @@ Languages: English, with German supported as a second language. The admin pages 
 - Content for places and tiles: weather, departure boards, sun times, moon, radio and announcements, text, switches, lights (brightness, colour temperature, colour), thermostats, roller shutters, sensor values, news (RSS) and waste collection.
 - Thermostat tiles can be controlled with − and + buttons or with a slider.
 - The sun on the home page shows sunrise and sunset, an elevation curve over 24 hours or a 24-hour ring; the moon shows its phase, the coming week, the lunar month, its path across the sky or sun and moon together. The display calculates both for the location of the instance.
-- The ticker in the top bar shows news, the weather from today to the day after tomorrow with symbols, or both.
+- Status window on the Tab5: swipe down from the top edge for the connections (Wi-Fi, ioBroker, time, Bluetooth), swipe up from the bottom edge for the full diagnosis with the history of the last hour. There is no top bar any more; a notice appears at the top only when something is wrong.
+- The firmware button on the display card turns orange when an update is ready and shows the installed and the new version.
 - Copy single tile pages to other displays, save pages as templates and insert templates on any display of the instance.
 - Firmware updates over Wi-Fi: the signed firmware comes with the adapter, the display checks the signature itself.
 - Sensors of the displays as data points, Bluetooth proxy for sensors nearby.

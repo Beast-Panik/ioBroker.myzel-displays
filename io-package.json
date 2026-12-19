@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.16",
+        "version": "0.1.17",
         "news": {
+            "0.1.17": {
+                "en": "Status window on the Tab5: swipe down from the top for the connections, swipe up from the bottom for the diagnosis; the ticker and the top bar are gone, a notice appears only when something is wrong; no place name below the clock; firmware button in a signal colour when an update is ready, card and dialog show the installed and the new version (Tab5 firmware 0.11.0)",
+                "de": "Statusfenster am Tab5: von oben wischen zeigt die Verbindungen, von unten die Diagnose; Laufschrift und Kopfleiste entfallen, ein Hinweis erscheint nur bei einer Störung; kein Ort mehr unter der Uhr; Firmware-Knopf in Signalfarbe, wenn ein Update bereitliegt, Karte und Dialog zeigen installierte und neue Version (Tab5-Firmware 0.11.0)"
+            },
             "0.1.16": {
                 "en": "Sun on the home page as sunrise and sunset, elevation curve over 24 hours or 24-hour ring; new moon node with phase, week, lunar month, path across the sky or sun and moon together (Tab5 firmware 0.10.23)",
                 "de": "Sonne auf der Startseite als Auf- und Untergang, Höhenkurve über 24 Stunden oder 24-Stunden-Ring; neuer Mondknoten mit Phase, Woche, Mondmonat, Bahn am Himmel oder Sonne und Mond zusammen (Tab5-Firmware 0.10.23)"
