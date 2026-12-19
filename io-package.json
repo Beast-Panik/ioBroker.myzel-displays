@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.17",
+        "version": "0.1.18",
         "news": {
+            "0.1.18": {
+                "en": "Status window on the Tab5 opens without a pause: it is drawn as soon as a finger touches the top or bottom edge; frame rate in the diagnosis now counts only time the home page is drawn (Tab5 firmware 0.11.1)",
+                "de": "Statusfenster am Tab5 geht ohne Pause auf: es wird schon gezeichnet, sobald ein Finger den oberen oder unteren Rand berührt; Bildrate in der Diagnose zählt nur noch die Zeit, in der die Startseite gezeichnet wird (Tab5-Firmware 0.11.1)"
+            },
             "0.1.17": {
                 "en": "Status window on the Tab5: swipe down from the top for the connections, swipe up from the bottom for the diagnosis; the ticker and the top bar are gone, a notice appears only when something is wrong; no place name below the clock; firmware button in a signal colour when an update is ready, card and dialog show the installed and the new version (Tab5 firmware 0.11.0)",
                 "de": "Statusfenster am Tab5: von oben wischen zeigt die Verbindungen, von unten die Diagnose; Laufschrift und Kopfleiste entfallen, ein Hinweis erscheint nur bei einer Störung; kein Ort mehr unter der Uhr; Firmware-Knopf in Signalfarbe, wenn ein Update bereitliegt, Karte und Dialog zeigen installierte und neue Version (Tab5-Firmware 0.11.0)"
