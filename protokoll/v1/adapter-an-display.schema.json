@@ -29,6 +29,9 @@
         },
         {
             "$ref": "#/$defs/teil"
+        },
+        {
+            "$ref": "#/$defs/sperre"
         }
     ],
     "$defs": {
@@ -678,6 +681,32 @@
                     "type": "string",
                     "maxLength": 43000,
                     "pattern": "^[A-Za-z0-9_-]*$"
+                }
+            }
+        },
+        "sperre": {
+            "description": "Sperrmodus ein oder aus, nach jeder Anmeldung und bei jeder Änderung; das Display bestätigt mit sperre. Der Code geht nur als Hash an das Display. nr, salz und hash stehen nur bei an = true; eine neue Sperre hat immer eine höhere nr.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "an"],
+            "properties": {
+                "t": {
+                    "const": "sperre"
+                },
+                "an": {
+                    "type": "boolean"
+                },
+                "nr": {
+                    "$ref": "gemeinsam.schema.json#/$defs/nummer"
+                },
+                "salz": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{16}$"
+                },
+                "hash": {
+                    "description": "SHA-256 über Salz und Code als Text, hexadezimal",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
                 }
             }
         }

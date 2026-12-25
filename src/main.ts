@@ -16,6 +16,7 @@ import { type Mitgeliefert, mitgelieferteAbbilder } from './firmware/mitgeliefer
 import { Firmwareverteilung } from './firmware/verteilung';
 import { Durchreiche, instanzen, namensanfaenge } from './inhalte/durchreiche';
 import { einstellungenAus, mitHelligkeit } from './inhalte/einstellungen';
+import { Sperre } from './inhalte/sperre';
 import type { BleProbeAuftrag, Sender, VomDisplay } from './inhalte/typen';
 import { type Quellstand, Verteiler } from './inhalte/verteiler';
 import { IoBrokerDaten } from './iobroker-daten';
@@ -36,6 +37,7 @@ import { type VorschauEingabe, vorschauSvg } from './admin/vorschau';
 // Name im Zertifikat; ändert er sich, verlieren alle Displays ihren Pin
 const PRODUKT = 'myzel-displays';
 const IDENTITAET = 'identitaet';
+const istAn = (val: ioBroker.StateValue): boolean => val === true || val === 1 || val === 'true' || val === '1';
 const pruefeAdapterId = erstellePruefer({ $ref: `${gemeinsam.$id}#/$defs/adapterId` }, [gemeinsam]);
 // Auftrag der Bluetooth-Probe wie im Befehl an das Display
 const pruefeProbe = erstellePruefer({ $ref: `${adapterAnDisplay.$id}#/$defs/befehl/properties/bleProbe` }, [
@@ -48,6 +50,7 @@ class MyzelDisplays extends utils.Adapter {
     private betrieb?: Betrieb;
     private verteiler?: Verteiler;
     private durchreiche?: Durchreiche;
+    private sperre?: Sperre;
     private quellen?: Quellen;
     private ble?: BleAblage;
     private beendet = false;
@@ -64,6 +67,9 @@ class MyzelDisplays extends utils.Adapter {
             if (display && id === `${this.namespace}.displays.${display}`) {
                 void this.server?.dienst.objektGeaendert(display);
                 void this.verteiler?.einstellungenGeaendert(display);
+                if (!obj) {
+                    this.sperre?.entfernt(display);
+                }
             } else if (ble && id === `${this.namespace}.ble.${ble}`) {
                 // Sensor umbenannt, auch im Objektbaum
                 this.ble?.objektGeaendert(ble, obj);
@@ -128,6 +134,7 @@ class MyzelDisplays extends utils.Adapter {
             await ablage.steuerungAnlegen(id);
             await ablage.schreibe(id, { online: false });
         }
+        await ablage.sperreAnlegen();
         const firmware = new Firmwareverteilung({
             log: this.log,
             fortschritt: (id, stand, prozent) =>
@@ -199,7 +206,27 @@ class MyzelDisplays extends utils.Adapter {
                 nachricht: (id, n) => this.durchreiche?.nachricht(id, n),
                 displayGetrennt: id => this.durchreiche?.displayGetrennt(id),
             },
+            sperre: (id, n) => void this.sperre?.nachricht(id, n),
         });
+        const sperre = new Sperre({
+            code: typeof this.config.sperrCode === 'string' ? this.config.sperrCode.trim() : '',
+            log: this.log,
+            lade: () => ablage.sperrstand(),
+            speichere: stand => ablage.setzeSperrstand(stand),
+            displays: () => ablage.alle(),
+            sende: (id, n) => verteiler.sende(id, n),
+            zeige: (id, gesperrt, bestaetigt) =>
+                void this.setStateAsync(`displays.${id}.anzeige.gesperrt`, gesperrt, bestaetigt),
+            zeigeAlle: gesperrt => void this.setStateAsync('sperre.alle', gesperrt, true),
+            ereignis: (id, ereignis) =>
+                void this.setStateAsync(
+                    'sperre.ereignis',
+                    JSON.stringify({ display: id, ereignis, ts: Date.now() }),
+                    true,
+                ),
+        });
+        await sperre.starte();
+        this.sperre = sperre;
         this.durchreiche = new Durchreiche({
             befehl: (id, b) => verteiler.befehl(id, b),
             anzeige: id => verteiler.anzeige(id),
@@ -222,6 +249,7 @@ class MyzelDisplays extends utils.Adapter {
                 angemeldet: (id, ziel) =>
                     void verteiler
                         .angemeldet(id, ziel)
+                        .then(() => sperre.angemeldet(id))
                         .then(() => quellen.tafelnJetzt())
                         .catch((e: Error) => this.log.warn(`Display ${id}: Aufbau nicht gesendet: ${e.message}`)),
                 nachricht: (id, n) => verteiler.nachricht(id, n as unknown as VomDisplay),
@@ -268,11 +296,18 @@ class MyzelDisplays extends utils.Adapter {
         await this.subscribeObjectsAsync('displays.*');
         await this.subscribeObjectsAsync('ble.*');
         await this.subscribeStatesAsync('displays.*');
+        await this.subscribeStatesAsync('sperre.alle');
     }
 
     // Befehle über die Datenpunkte anzeige.* und radio.*; Inhalte aus fremden Datenpunkten
     private zustand(id: string, state: ioBroker.State | null | undefined): void {
         const praefix = `${this.namespace}.displays.`;
+        if (id === `${this.namespace}.sperre.alle`) {
+            if (state && !state.ack) {
+                void this.sperre?.schalte(istAn(state.val));
+            }
+            return;
+        }
         if (!id.startsWith(praefix)) {
             this.verteiler?.zustandGeaendert(id, state ? { val: state.val, ts: state.ts } : undefined);
             return;
@@ -692,6 +727,7 @@ class MyzelDisplays extends utils.Adapter {
             this.beendet = true;
             this.quellen?.beende();
             this.durchreiche?.beende();
+            this.sperre?.beende();
             this.verteiler?.beende();
             void this.setState('info.connection', false, true);
             (this.server?.beende() ?? Promise.resolve())

@@ -165,6 +165,12 @@ class Verteiler {
   verbundene() {
     return [...this.displays.keys()];
   }
+  // Nachricht ohne Quittung an ein verbundenes Display
+  sende(id, nachricht) {
+    const d = this.displays.get(id);
+    d == null ? void 0 : d.ziel.sende(nachricht);
+    return d !== void 0;
+  }
   // Befehl an ein verbundenes Display; mit Rückmeldung, sobald es quittiert (höchstens 10 s)
   befehl(id, b) {
     const d = this.displays.get(id);
@@ -248,7 +254,7 @@ class Verteiler {
     }
   }
   nachricht(id, n) {
-    var _a, _b, _c, _d, _e, _f, _g, _h;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
     const d = this.displays.get(id);
     if (!d) {
       return;
@@ -272,12 +278,15 @@ class Verteiler {
           (_e = (_d = this.o).ble) == null ? void 0 : _e.call(_d, id, n.geraete);
         }
         break;
+      case "sperre":
+        (_g = (_f = this.o).sperre) == null ? void 0 : _g.call(_f, id, n);
+        break;
       case "bleSuche":
-        (_f = this.suchen.get(id)) == null ? void 0 : _f.fertig(n.geraete);
+        (_h = this.suchen.get(id)) == null ? void 0 : _h.fertig(n.geraete);
         break;
       case "bleProbe": {
         const { t: _t, ...e } = n;
-        (_g = this.proben.get(id)) == null ? void 0 : _g.fertig(e);
+        (_i = this.proben.get(id)) == null ? void 0 : _i.fertig(e);
         break;
       }
       case "bleGeraete":
@@ -285,7 +294,7 @@ class Verteiler {
       case "bleGesendet":
       case "bleEmpfang":
       case "bleGetrennt":
-        (_h = this.o.durchreiche) == null ? void 0 : _h.nachricht(id, n);
+        (_j = this.o.durchreiche) == null ? void 0 : _j.nachricht(id, n);
         break;
     }
   }

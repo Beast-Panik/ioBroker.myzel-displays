@@ -205,6 +205,51 @@ class IoBrokerAblage {
       native: { seiten: vorlagen }
     });
   }
+  // Sperrmodus: Schalter für alle Displays, letztes Ereignis; der Stand selbst liegt in native des Kanals
+  async sperreAnlegen() {
+    await this.adapter.setObjectNotExistsAsync("sperre", {
+      type: "channel",
+      common: { name: { de: "Sperrmodus", en: "Lock mode" } },
+      native: {}
+    });
+    await this.adapter.setObjectNotExistsAsync("sperre.alle", {
+      type: "state",
+      common: {
+        name: { de: "Alle Displays sperren", en: "Lock all displays" },
+        type: "boolean",
+        role: "switch.lock",
+        read: true,
+        write: true
+      },
+      native: {}
+    });
+    await this.adapter.setObjectNotExistsAsync("sperre.ereignis", {
+      type: "state",
+      common: {
+        name: {
+          de: "Letztes Ereignis (JSON): entsperrt oder fehlversuche",
+          en: "Last event (JSON): entsperrt (unlocked) or fehlversuche (failed attempts)"
+        },
+        type: "string",
+        role: "json",
+        read: true,
+        write: false
+      },
+      native: {}
+    });
+  }
+  async sperrstand() {
+    var _a;
+    return (_a = await this.adapter.getObjectAsync("sperre")) == null ? void 0 : _a.native;
+  }
+  // Ganz ersetzen wie bei setzeAnzeige, sonst blieben aufgehobene Sperren stehen
+  async setzeSperrstand(stand) {
+    const o = await this.adapter.getObjectAsync("sperre");
+    if ((o == null ? void 0 : o.type) !== "channel") {
+      throw new Error("Objekt sperre fehlt");
+    }
+    await this.adapter.setObjectAsync("sperre", { ...o, native: { ...stand } });
+  }
   async schreibeWerte(id, werte) {
     for (const [name, wert] of Object.entries(werte)) {
       await this.adapter.setStateChangedAsync(`displays.${id}.${name}`, wert, true);

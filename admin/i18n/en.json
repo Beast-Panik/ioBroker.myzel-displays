@@ -46,5 +46,10 @@
     "Allowed instances": "Allowed instances",
     "Allowed instances help": "Comma separated, e.g. needalabel.0. Empty: nobody.",
     "Allowed name prefixes": "Allowed name prefixes",
-    "Allowed name prefixes help": "Comma separated, at most 4, e.g. S1-, B1-"
+    "Allowed name prefixes help": "Comma separated, at most 4, e.g. S1-, B1-",
+    "Lock mode": "Lock mode",
+    "Lock mode help": "Locked displays show a large flashing warning sign and accept no input until the code is entered on the display. The correct code releases all displays. The data point sperre.alle always locks and releases all displays together. The lock survives restarts and works without a connection to ioBroker. Requires Tab5 firmware 0.12.0 or newer.",
+    "Unlock code (4 digits)": "Unlock code (4 digits)",
+    "Empty = lock mode off": "Empty: lock mode not available",
+    "Exactly 4 digits": "Exactly 4 digits"
 }

@@ -54,6 +54,9 @@
         },
         {
             "$ref": "#/$defs/bleGetrennt"
+        },
+        {
+            "$ref": "#/$defs/sperre"
         }
     ],
     "$defs": {
@@ -831,6 +834,25 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 262144
+                }
+            }
+        },
+        "sperre": {
+            "description": "Sperrmodus: gesperrt und aus bestätigen den Stand, entsperrt = am Display mit dem richtigen Code aufgehoben, fehlversuche = fünfmal falsch. nr ist die Nummer der Sperre, 0 = keine.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "stand", "nr"],
+            "properties": {
+                "t": {
+                    "const": "sperre"
+                },
+                "stand": {
+                    "enum": ["gesperrt", "aus", "entsperrt", "fehlversuche"]
+                },
+                "nr": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
                 }
             }
         }

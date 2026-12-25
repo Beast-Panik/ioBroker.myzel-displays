@@ -30,6 +30,7 @@ import type {
     Sender,
     Stand,
     Tafel,
+    SperreVomDisplay,
     Tagwetter,
     BleFund,
     BleGeraet,
@@ -95,6 +96,8 @@ export interface VerteilerOptionen {
     ble?: (id: string, geraete: BleGeraet[]) => void;
     // Bluetooth-Durchreiche: Nachrichten des Displays und Trennung (durchreiche.ts)
     durchreiche?: { nachricht: (id: string, n: VomDisplay) => void; displayGetrennt: (id: string) => void };
+    // Sperrmodus (sperre.ts)
+    sperre?: (id: string, n: SperreVomDisplay) => void;
     verzoegerungMs?: number;
 }
 
@@ -262,6 +265,13 @@ export class Verteiler {
         return [...this.displays.keys()];
     }
 
+    // Nachricht ohne Quittung an ein verbundenes Display
+    public sende(id: string, nachricht: object): boolean {
+        const d = this.displays.get(id);
+        d?.ziel.sende(nachricht);
+        return d !== undefined;
+    }
+
     // Befehl an ein verbundenes Display; mit Rückmeldung, sobald es quittiert (höchstens 10 s)
     public befehl(id: string, b: Omit<Befehl, 't' | 'n'>): Promise<{ ok: boolean; text?: string }> {
         const d = this.displays.get(id);
@@ -373,6 +383,9 @@ export class Verteiler {
                 if (d.e.anzeige.ble) {
                     this.o.ble?.(id, n.geraete);
                 }
+                break;
+            case 'sperre':
+                this.o.sperre?.(id, n);
                 break;
             case 'bleSuche':
                 this.suchen.get(id)?.fertig(n.geraete);

@@ -92,6 +92,8 @@ const schema = {
         }
       }
     },
+    // ungeprüft: Ein unbrauchbarer Code verhindert nur das Sperren, nicht den Start (sperre.ts)
+    sperrCode: {},
     bleDurchreicheInstanzen: { type: "string", maxLength: 200 },
     bleDurchreicheNamen: { type: "string", maxLength: 120 },
     sender: {

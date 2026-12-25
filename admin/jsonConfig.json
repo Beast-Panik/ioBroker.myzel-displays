@@ -21,6 +21,30 @@
                     "help": "Addresses help",
                     "xs": 12,
                     "md": 9
+                },
+                "_sperre": {
+                    "type": "header",
+                    "text": "Lock mode",
+                    "size": 4,
+                    "newLine": true
+                },
+                "_sperreHinweis": {
+                    "type": "staticText",
+                    "text": "Lock mode help",
+                    "xs": 12
+                },
+                "sperrCode": {
+                    "type": "password",
+                    "label": "Unlock code (4 digits)",
+                    "help": "Empty = lock mode off",
+                    "maxLength": 4,
+                    "validator": "!data.sperrCode || /^[0-9]{4}$/.test(data.sperrCode)",
+                    "validatorErrorText": "Exactly 4 digits",
+                    "validatorNoSaveOnError": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 3,
+                    "newLine": true
                 }
             }
         },

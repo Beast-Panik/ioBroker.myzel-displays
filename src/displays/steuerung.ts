@@ -83,6 +83,14 @@ export const STEUERUNG: Record<string, Common> = {
 };
 
 export const MESSWERTE: Record<string, Common> = {
+    // nur Anzeige; geschaltet wird für alle Displays mit sperre.alle
+    'anzeige.gesperrt': {
+        name: n('Gesperrt (Sperrmodus)', 'Locked (lock mode)'),
+        type: 'boolean',
+        role: 'indicator',
+        read: true,
+        write: false,
+    },
     'messwerte.rssi': {
         name: n('WLAN-Pegel', 'WiFi signal'),
         type: 'number',

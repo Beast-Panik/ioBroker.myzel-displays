@@ -13,6 +13,7 @@ Languages: English, with German supported as a second language. The admin pages 
 - The sun on the home page shows sunrise and sunset, an elevation curve over 24 hours or a 24-hour ring; the moon shows its phase, the coming week, the lunar month, its path across the sky or sun and moon together. The display calculates both for the location of the instance.
 - Status window on the Tab5: swipe down from the top edge for the connections (Wi-Fi, ioBroker, time, Bluetooth), swipe up from the bottom edge for the full diagnosis with the history of the last hour. There is no top bar any more; a notice appears at the top only when something is wrong.
 - The firmware button on the display card turns orange when an update is ready and shows the installed and the new version.
+- Lock mode: lock and release all displays together from ioBroker (`sperre.alle`). Locked displays show a large flashing warning sign and accept nothing but the four-digit code from the instance settings; the correct code releases all displays. The radio is switched off while locked, announcements still play. The screen schedule still applies; outside of it only a touch wakes a locked display. Requires Tab5 firmware 0.12.0.
 - Copy single tile pages to other displays, save pages as templates and insert templates on any display of the instance.
 - Firmware updates over Wi-Fi: the signed firmware comes with the adapter, the display checks the signature itself.
 - Sensors of the displays as data points, Bluetooth proxy for sensors nearby.

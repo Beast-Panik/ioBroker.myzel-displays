@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.18",
+        "version": "0.1.19",
         "news": {
+            "0.1.19": {
+                "en": "Lock mode: lock and release all displays together with sperre.alle; locked displays show a flashing warning sign and only accept the four-digit code from the instance settings, the radio is off, announcements still play, the screen schedule still applies (Tab5 firmware 0.12.0)",
+                "de": "Sperrmodus: alle Displays gemeinsam mit sperre.alle sperren und freigeben; gesperrte Displays zeigen ein blinkendes Warnschild und nehmen nur den vierstelligen Code aus den Einstellungen der Instanz an, das Radio ist aus, Durchsagen laufen weiter, der Zeitplan des Bildschirms gilt weiter (Tab5-Firmware 0.12.0)"
+            },
             "0.1.18": {
                 "en": "Status window on the Tab5 opens without a pause: it is drawn as soon as a finger touches the top or bottom edge; frame rate in the diagnosis now counts only time the home page is drawn (Tab5 firmware 0.11.1)",
                 "de": "Statusfenster am Tab5 geht ohne Pause auf: es wird schon gezeichnet, sobald ein Finger den oberen oder unteren Rand berührt; Bildrate in der Diagnose zählt nur noch die Zeit, in der die Startseite gezeichnet wird (Tab5-Firmware 0.11.1)"
@@ -149,6 +153,7 @@
     "native": {
         "port": 8096,
         "adressen": [],
+        "sperrCode": "",
         "ortName": "",
         "lat": "",
         "lon": "",
@@ -227,9 +232,11 @@
         }
     ],
     "encryptedNative": [
-        "livehubZugang"
+        "livehubZugang",
+        "sperrCode"
     ],
     "protectedNative": [
-        "livehubZugang"
+        "livehubZugang",
+        "sperrCode"
     ]
 }

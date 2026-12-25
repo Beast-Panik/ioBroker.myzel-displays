@@ -405,6 +405,13 @@ export interface BleFund {
     produkt?: number;
 }
 
+// Sperrmodus: gesperrt und aus bestätigen den Stand, entsperrt = richtiger Code, fehlversuche = fünfmal falsch
+export interface SperreVomDisplay {
+    t: 'sperre';
+    stand: 'gesperrt' | 'aus' | 'entsperrt' | 'fehlversuche';
+    nr: number;
+}
+
 export type VomDisplay =
     | Ereignis
     | { t: 'ble'; geraete: BleGeraet[] }
@@ -415,6 +422,7 @@ export type VomDisplay =
     | { t: 'bleGesendet'; kanal: number; nr: number; ok: boolean; text: string; bytes: number }
     | { t: 'bleEmpfang'; kanal: number; daten: string[] }
     | { t: 'bleGetrennt'; kanal: number; grund: string; bytes: number }
+    | SperreVomDisplay
     | { t: 'messwerte'; werte: DisplayMesswerte }
     | { t: 'hole'; ab: number; laenge: number }
     | { t: 'update'; stand: 'laedt' | 'fertig' | 'fehler'; prozent?: number; text?: string }

@@ -54,7 +54,8 @@ const NACH_ANMELDUNG = /* @__PURE__ */ new Set([
   "bleVerbunden",
   "bleGesendet",
   "bleEmpfang",
-  "bleGetrennt"
+  "bleGetrennt",
+  "sperre"
 ]);
 const displayPruefer = (versionen = import_anmeldetypen.VERSIONEN) => new import_schema.Nachrichtenpruefer(import_display_an_adapter_schema.default, [import_gemeinsam_schema.default], versionen);
 const adapterPruefer = (versionen = import_anmeldetypen.VERSIONEN) => new import_schema.Nachrichtenpruefer(import_adapter_an_display_schema.default, [import_gemeinsam_schema.default], versionen);

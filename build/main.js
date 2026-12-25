@@ -39,6 +39,7 @@ var import_mitgeliefert = require("./firmware/mitgeliefert");
 var import_verteilung = require("./firmware/verteilung");
 var import_durchreiche = require("./inhalte/durchreiche");
 var import_einstellungen2 = require("./inhalte/einstellungen");
+var import_sperre = require("./inhalte/sperre");
 var import_verteiler = require("./inhalte/verteiler");
 var import_iobroker_daten = require("./iobroker-daten");
 var import_abruf = require("./quellen/abruf");
@@ -48,6 +49,7 @@ var import_rss = require("./quellen/rss");
 var import_vorschau = require("./admin/vorschau");
 const PRODUKT = "myzel-displays";
 const IDENTITAET = "identitaet";
+const istAn = (val) => val === true || val === 1 || val === "true" || val === "1";
 const pruefeAdapterId = (0, import_schema.erstellePruefer)({ $ref: `${import_gemeinsam_schema.default.$id}#/$defs/adapterId` }, [import_gemeinsam_schema.default]);
 const pruefeProbe = (0, import_schema.erstellePruefer)({ $ref: `${import_adapter_an_display_schema.default.$id}#/$defs/befehl/properties/bleProbe` }, [
   import_gemeinsam_schema.default,
@@ -58,6 +60,7 @@ class MyzelDisplays extends utils.Adapter {
   betrieb;
   verteiler;
   durchreiche;
+  sperre;
   quellen;
   ble;
   beendet = false;
@@ -66,16 +69,19 @@ class MyzelDisplays extends utils.Adapter {
     super({ ...options, name: "myzel-displays" });
     this.on("ready", this.onReady.bind(this));
     this.on("objectChange", (id, obj) => {
-      var _a, _b, _c, _d;
+      var _a, _b, _c, _d, _e;
       const display = (0, import_ablage.displayIdAus)(this.namespace, id);
       const ble = id.startsWith(`${this.namespace}.ble.`) ? (0, import_ble.macAus)(id.slice(this.namespace.length + 5)) : void 0;
       if (display && id === `${this.namespace}.displays.${display}`) {
         void ((_a = this.server) == null ? void 0 : _a.dienst.objektGeaendert(display));
         void ((_b = this.verteiler) == null ? void 0 : _b.einstellungenGeaendert(display));
+        if (!obj) {
+          (_c = this.sperre) == null ? void 0 : _c.entfernt(display);
+        }
       } else if (ble && id === `${this.namespace}.ble.${ble}`) {
-        (_c = this.ble) == null ? void 0 : _c.objektGeaendert(ble, obj);
+        (_d = this.ble) == null ? void 0 : _d.objektGeaendert(ble, obj);
       } else if (!id.startsWith(`${this.namespace}.`)) {
-        (_d = this.verteiler) == null ? void 0 : _d.objektGeaendert(id);
+        (_e = this.verteiler) == null ? void 0 : _e.objektGeaendert(id);
       }
     });
     this.on("stateChange", (id, state) => this.zustand(id, state));
@@ -132,6 +138,7 @@ class MyzelDisplays extends utils.Adapter {
       await ablage.steuerungAnlegen(id);
       await ablage.schreibe(id, { online: false });
     }
+    await ablage.sperreAnlegen();
     const firmware = new import_verteilung.Firmwareverteilung({
       log: this.log,
       fortschritt: (id, stand, prozent) => void ablage.schreibeWerte(id, { "update.stand": stand, "update.fortschritt": prozent })
@@ -214,8 +221,29 @@ class MyzelDisplays extends utils.Adapter {
           var _a2;
           return (_a2 = this.durchreiche) == null ? void 0 : _a2.displayGetrennt(id);
         }
+      },
+      sperre: (id, n) => {
+        var _a2;
+        return void ((_a2 = this.sperre) == null ? void 0 : _a2.nachricht(id, n));
       }
     });
+    const sperre = new import_sperre.Sperre({
+      code: typeof this.config.sperrCode === "string" ? this.config.sperrCode.trim() : "",
+      log: this.log,
+      lade: () => ablage.sperrstand(),
+      speichere: (stand) => ablage.setzeSperrstand(stand),
+      displays: () => ablage.alle(),
+      sende: (id, n) => verteiler.sende(id, n),
+      zeige: (id, gesperrt, bestaetigt) => void this.setStateAsync(`displays.${id}.anzeige.gesperrt`, gesperrt, bestaetigt),
+      zeigeAlle: (gesperrt) => void this.setStateAsync("sperre.alle", gesperrt, true),
+      ereignis: (id, ereignis) => void this.setStateAsync(
+        "sperre.ereignis",
+        JSON.stringify({ display: id, ereignis, ts: Date.now() }),
+        true
+      )
+    });
+    await sperre.starte();
+    this.sperre = sperre;
     this.durchreiche = new import_durchreiche.Durchreiche({
       befehl: (id, b) => verteiler.befehl(id, b),
       anzeige: (id) => verteiler.anzeige(id),
@@ -235,7 +263,7 @@ class MyzelDisplays extends utils.Adapter {
       zustand: (laeuft) => void this.setStateAsync("info.connection", laeuft, true),
       ankuendigen: true,
       beobachter: {
-        angemeldet: (id, ziel) => void verteiler.angemeldet(id, ziel).then(() => quellen.tafelnJetzt()).catch((e) => this.log.warn(`Display ${id}: Aufbau nicht gesendet: ${e.message}`)),
+        angemeldet: (id, ziel) => void verteiler.angemeldet(id, ziel).then(() => sperre.angemeldet(id)).then(() => quellen.tafelnJetzt()).catch((e) => this.log.warn(`Display ${id}: Aufbau nicht gesendet: ${e.message}`)),
         nachricht: (id, n) => verteiler.nachricht(id, n),
         getrennt: (id, ziel) => verteiler.getrennt(id, ziel)
       }
@@ -279,13 +307,20 @@ class MyzelDisplays extends utils.Adapter {
     await this.subscribeObjectsAsync("displays.*");
     await this.subscribeObjectsAsync("ble.*");
     await this.subscribeStatesAsync("displays.*");
+    await this.subscribeStatesAsync("sperre.alle");
   }
   // Befehle über die Datenpunkte anzeige.* und radio.*; Inhalte aus fremden Datenpunkten
   zustand(id, state) {
-    var _a;
+    var _a, _b;
     const praefix = `${this.namespace}.displays.`;
+    if (id === `${this.namespace}.sperre.alle`) {
+      if (state && !state.ack) {
+        void ((_a = this.sperre) == null ? void 0 : _a.schalte(istAn(state.val)));
+      }
+      return;
+    }
     if (!id.startsWith(praefix)) {
-      (_a = this.verteiler) == null ? void 0 : _a.zustandGeaendert(id, state ? { val: state.val, ts: state.ts } : void 0);
+      (_b = this.verteiler) == null ? void 0 : _b.zustandGeaendert(id, state ? { val: state.val, ts: state.ts } : void 0);
       return;
     }
     if (!state || state.ack) {
@@ -650,14 +685,15 @@ class MyzelDisplays extends utils.Adapter {
     return gespeichert;
   }
   onUnload(callback) {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d, _e, _f;
     try {
       this.beendet = true;
       (_a = this.quellen) == null ? void 0 : _a.beende();
       (_b = this.durchreiche) == null ? void 0 : _b.beende();
-      (_c = this.verteiler) == null ? void 0 : _c.beende();
+      (_c = this.sperre) == null ? void 0 : _c.beende();
+      (_d = this.verteiler) == null ? void 0 : _d.beende();
       void this.setState("info.connection", false, true);
-      ((_e = (_d = this.server) == null ? void 0 : _d.beende()) != null ? _e : Promise.resolve()).catch((fehler) => this.log.error(`Fehler beim Beenden: ${fehler.message}`)).finally(callback);
+      ((_f = (_e = this.server) == null ? void 0 : _e.beende()) != null ? _f : Promise.resolve()).catch((fehler) => this.log.error(`Fehler beim Beenden: ${fehler.message}`)).finally(callback);
     } catch (error) {
       this.log.error(`Fehler beim Beenden: ${error.message}`);
       callback();

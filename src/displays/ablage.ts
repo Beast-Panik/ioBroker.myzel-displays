@@ -1,3 +1,4 @@
+import type { Sperrstand } from '../inhalte/sperre';
 import type { Geraet } from './anmeldetypen';
 import { KANAELE, MESSWERTE, STEUERUNG } from './steuerung';
 
@@ -249,6 +250,53 @@ export class IoBrokerAblage implements Displayablage {
             common: { name: { de: 'Seitenvorlagen', en: 'Page templates' } },
             native: { seiten: vorlagen },
         });
+    }
+
+    // Sperrmodus: Schalter für alle Displays, letztes Ereignis; der Stand selbst liegt in native des Kanals
+    public async sperreAnlegen(): Promise<void> {
+        await this.adapter.setObjectNotExistsAsync('sperre', {
+            type: 'channel',
+            common: { name: { de: 'Sperrmodus', en: 'Lock mode' } },
+            native: {},
+        });
+        await this.adapter.setObjectNotExistsAsync('sperre.alle', {
+            type: 'state',
+            common: {
+                name: { de: 'Alle Displays sperren', en: 'Lock all displays' },
+                type: 'boolean',
+                role: 'switch.lock',
+                read: true,
+                write: true,
+            },
+            native: {},
+        });
+        await this.adapter.setObjectNotExistsAsync('sperre.ereignis', {
+            type: 'state',
+            common: {
+                name: {
+                    de: 'Letztes Ereignis (JSON): entsperrt oder fehlversuche',
+                    en: 'Last event (JSON): entsperrt (unlocked) or fehlversuche (failed attempts)',
+                },
+                type: 'string',
+                role: 'json',
+                read: true,
+                write: false,
+            },
+            native: {},
+        });
+    }
+
+    public async sperrstand(): Promise<unknown> {
+        return (await this.adapter.getObjectAsync('sperre'))?.native;
+    }
+
+    // Ganz ersetzen wie bei setzeAnzeige, sonst blieben aufgehobene Sperren stehen
+    public async setzeSperrstand(stand: Sperrstand): Promise<void> {
+        const o = await this.adapter.getObjectAsync('sperre');
+        if (o?.type !== 'channel') {
+            throw new Error('Objekt sperre fehlt');
+        }
+        await this.adapter.setObjectAsync('sperre', { ...o, native: { ...stand } });
     }
 
     public async schreibeWerte(id: string, werte: Record<string, ioBroker.StateValue>): Promise<void> {
