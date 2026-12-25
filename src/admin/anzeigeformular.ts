@@ -312,6 +312,7 @@ export function formular(
             titleAttr: 'kopf',
             clone: true,
             xs: 12,
+            ...(vorschau ? { md: 7 } : {}), // neben der Vorschau
             items: kachelFelder(raster, tafeln, tonnen, feeds) as ConfigItemAccordion['items'],
         },
     };
@@ -543,7 +544,14 @@ export function formular(
             type: 'tabs',
             items: {
                 _start: { type: 'panel', label: t('Startseite', 'Home page'), items: start },
-                _seiten: { type: 'panel', label: t('Weitere Seiten', 'More pages'), items: seiten },
+                _seiten: {
+                    type: 'panel',
+                    label: t('Weitere Seiten', 'More pages'),
+                    items: seiten,
+                    // Der Reiter scrollt selbst (Dialog ohne Titel, Reiter und Knöpfe): Nur so kann die Vorschau stehen
+                    // bleiben, denn der Admin legt um jeden Reiter einen Rahmen mit eigenem Überlauf.
+                    innerStyle: { maxHeight: 'max(320px, calc(100vh - 280px))', overflowY: 'auto' },
+                },
                 _anzeige: { type: 'panel', label: t('Bildschirm', 'Screen'), items: anzeige },
             },
         },

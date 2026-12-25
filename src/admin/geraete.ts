@@ -66,6 +66,8 @@ export interface VerwaltungOptionen {
     // Takt, in dem lange Abläufe die Fortschrittsanzeige auffrischen; der Admin gibt eine Antwort sonst nach
     // etwa einer Minute auf und die Anzeige bleibt stehen
     taktMs?: number;
+    // so lange wartet der Dialog nach einem Firmware-Update auf das Display
+    updateMs?: number;
 }
 
 const MINUTEN = GRENZEN.einmalMs / 60_000;
@@ -216,6 +218,11 @@ const vorschauFeld = (raster: { spalten: number; zeilen: number }): ConfigItemAn
     alsoDependsOn: ['kacheln', 'seitentitel'],
     height: 340,
     xs: 12,
+    md: 5,
+    newLine: true,
+    // Steht links neben den Kacheln und bleibt beim Scrollen stehen. Unter 900 px (md) stehen beide untereinander; dort
+    // schiebt die Rechnung die Haltekante weit nach oben, die Vorschau scrollt also mit.
+    style: { position: 'sticky', top: 'min(0px, calc((100vw - 900px) * 1000))', alignSelf: 'flex-start' },
 });
 
 const panel = (items: Record<string, ConfigItemAny>): JsonFormSchema => ({ type: 'panel', items });
@@ -370,21 +377,29 @@ export class Verwaltung {
     }
 
     private eintrag(id: string, daten: DisplayDaten, name: string, update?: string): DeviceInfo<string> {
+        const firmware = `${this.o.namespace}.displays.${id}.info.firmware`;
         return {
             id,
             identifier: id,
             name,
             icon: MONITOR,
+            // Am Datenpunkt der Firmware, damit die offene Liste nach einem Update nicht die alte Version zeigt
             model: update
                 ? {
-                      de: `${beschreibe(daten.geraet)} · Update auf ${update} bereit`,
-                      en: `${beschreibe(daten.geraet)} · update to ${update} ready`,
+                      stateId: firmware,
+                      mapping: {
+                          [daten.geraet.firmware]: {
+                              de: `${beschreibe(daten.geraet)} · Update auf ${update} bereit`,
+                              en: `${beschreibe(daten.geraet)} · update to ${update} ready`,
+                          },
+                          [update]: beschreibe({ ...daten.geraet, firmware: update }),
+                      },
                   }
                 : beschreibe(daten.geraet),
             // eigene Update-Anzeige des Admins (Symbol auf der Karte, Filter „Update verfügbar“)
             update: {
-                available: !!update,
-                version: daten.geraet.firmware,
+                available: update ? { stateId: firmware, mapping: { [daten.geraet.firmware]: true } } : false,
+                version: { stateId: firmware },
                 ...(update ? { newVersion: update } : {}),
             },
             indicators: [
@@ -1067,19 +1082,72 @@ export class Verwaltung {
             }
             const angebot = b.firmware.biete(id, daten);
             const r = await b.verteiler.befehl(id, { update: angebot });
-            await ctx.showMessage(
-                r.ok
-                    ? {
-                          de: 'Das Display lädt die Firmware. Fortschritt unter update.stand.',
-                          en: 'The display is loading the firmware.',
-                      }
-                    : { de: `Abgelehnt: ${r.text ?? ''}`, en: `Refused: ${r.text ?? ''}` },
-            );
             if (!r.ok) {
                 b.firmware.abbrechen(id);
+                await ctx.showMessage({ de: `Abgelehnt: ${r.text ?? ''}`, en: `Refused: ${r.text ?? ''}` });
+                return KEINE_AENDERUNG;
             }
-            return KEINE_AENDERUNG;
+            const fehler = await this.updateAbwarten(b, b.firmware, ctx, id, wer, g.firmware, abbild.version);
+            if (fehler) {
+                await ctx.showMessage(fehler);
+            }
+            return GERAETE; // lädt die Karten neu, auch die Farbe des Knopfs
         });
+    }
+
+    // Zeigt den Fortschritt, bis sich das Display mit der neuen Firmware meldet. Das Update läuft auch weiter, wenn der
+    // Admin geschlossen wird.
+    private async updateAbwarten(
+        b: Betrieb,
+        firmware: Firmwareverteilung,
+        ctx: ActionContext,
+        id: string,
+        wer: string,
+        vorher: string,
+        version: string,
+    ): Promise<Text | undefined> {
+        const title = { de: `Firmware ${version} für ${wer}`, en: `Firmware ${version} for ${wer}` };
+        const anzeige = await ctx.openProgress(title, { indeterminate: false, value: 0 });
+        const ende = Date.now() + (this.o.updateMs ?? 5 * 60_000);
+        let getrennt = false;
+        try {
+            while (Date.now() < ende) {
+                const s = firmware.stand(id);
+                if (s?.stand === 'fehler') {
+                    return { de: `Update abgebrochen: ${s.text ?? ''}`, en: `Update cancelled: ${s.text ?? ''}` };
+                }
+                if (s?.stand === 'fertig') {
+                    const verbunden = b.dienst.verbunden(id);
+                    getrennt ||= !verbunden;
+                    const jetzt = await b.ablage.stand(id);
+                    const laeuft = jetzt.art === 'da' ? jetzt.daten.geraet.firmware : undefined;
+                    if (verbunden && laeuft === version && (getrennt || vorher !== version)) {
+                        return undefined;
+                    }
+                    if (verbunden && getrennt && laeuft) {
+                        return {
+                            de: `Das Display läuft wieder mit ${laeuft}.`,
+                            en: `The display is back on ${laeuft}.`,
+                        };
+                    }
+                    await anzeige.update({
+                        title,
+                        indeterminate: true,
+                        label: { de: 'Startet neu', en: 'Restarting' },
+                    });
+                } else {
+                    const value = s?.prozent ?? 0;
+                    await anzeige.update({ title, indeterminate: false, value, label: `${value} %` });
+                }
+                await new Promise(r => setTimeout(r, Math.min(this.taktMs, 1000)));
+            }
+        } finally {
+            await anzeige.close();
+        }
+        return {
+            de: 'Das Display hat sich nach dem Update noch nicht gemeldet. Den Stand zeigt der Datenpunkt update.stand.',
+            en: 'The display has not reported back after the update yet. See the data point update.stand.',
+        };
     }
 
     // Eigene ID, damit ein schon gekoppeltes Display, das neu gekoppelt werden will, nicht mit sich selbst kollidiert

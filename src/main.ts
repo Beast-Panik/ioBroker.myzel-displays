@@ -215,8 +215,7 @@ class MyzelDisplays extends utils.Adapter {
             speichere: stand => ablage.setzeSperrstand(stand),
             displays: () => ablage.alle(),
             sende: (id, n) => verteiler.sende(id, n),
-            zeige: (id, gesperrt, bestaetigt) =>
-                void this.setStateAsync(`displays.${id}.anzeige.gesperrt`, gesperrt, bestaetigt),
+            zeige: (id, gesperrt) => void this.setStateAsync(`displays.${id}.anzeige.gesperrt`, gesperrt, true),
             zeigeAlle: gesperrt => void this.setStateAsync('sperre.alle', gesperrt, true),
             ereignis: (id, ereignis) =>
                 void this.setStateAsync(

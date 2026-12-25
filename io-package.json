@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.19",
+        "version": "0.1.20",
         "news": {
+            "0.1.20": {
+                "en": "Firmware update shows its progress and the new version afterwards without reloading the page; page editor: the preview stays visible next to the tiles; no more log warnings about anzeige.gesperrt",
+                "de": "Firmware-Update zeigt den Fortschritt und danach die neue Version ohne Neuladen der Seite; Seiteneditor: die Vorschau bleibt neben den Kacheln sichtbar; keine Warnungen mehr im Log zu anzeige.gesperrt"
+            },
             "0.1.19": {
                 "en": "Lock mode: lock and release all displays together with sperre.alle; locked displays show a flashing warning sign and only accept the four-digit code from the instance settings, the radio is off, announcements still play, the screen schedule still applies (Tab5 firmware 0.12.0)",
                 "de": "Sperrmodus: alle Displays gemeinsam mit sperre.alle sperren und freigeben; gesperrte Displays zeigen ein blinkendes Warnschild und nehmen nur den vierstelligen Code aus den Einstellungen der Instanz an, das Radio ist aus, Durchsagen laufen weiter, der Zeitplan des Bildschirms gilt weiter (Tab5-Firmware 0.12.0)"

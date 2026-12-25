@@ -59,9 +59,6 @@ class Sperre {
         await this.setze(0);
       }
       this.o.zeigeAlle(this.gesperrt);
-      for (const id of await this.o.displays()) {
-        this.o.zeige(id, this.gesperrt, false);
-      }
     });
   }
   // Schalter aus ioBroker, immer für alle Displays
@@ -101,7 +98,7 @@ class Sperre {
       }
       if (n.stand === "aus") {
         if (!this.gesperrt) {
-          this.o.zeige(id, false, true);
+          this.o.zeige(id, false);
         }
         return;
       }
@@ -110,13 +107,13 @@ class Sperre {
       }
       this.fristAus(id);
       if (n.stand === "gesperrt") {
-        this.o.zeige(id, true, true);
+        this.o.zeige(id, true);
         return;
       }
       await this.setze(0);
       this.o.log.info(`Sperrmodus mit Code aufgehoben an ${id}, alle Displays sind frei`);
       this.o.zeigeAlle(false);
-      this.o.zeige(id, false, true);
+      this.o.zeige(id, false);
       for (const d of await this.o.displays()) {
         if (d !== id) {
           this.uebertrage(d);
@@ -140,7 +137,6 @@ class Sperre {
     this.fristAus(id);
     const nr = this.nr;
     const an = this.gesperrt;
-    this.o.zeige(id, an, false);
     if (!this.o.sende(id, an ? { t: "sperre", an, nr, salz: this.salz, hash: this.hash } : { t: "sperre", an })) {
       return;
     }

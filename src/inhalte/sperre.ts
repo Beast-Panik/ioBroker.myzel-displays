@@ -24,7 +24,8 @@ export interface SperreOptionen {
     // false, wenn das Display nicht verbunden ist
     sende: (id: string, nachricht: object) => boolean;
     // Datenpunkte: bestaetigt = das Display hat umgesetzt
-    zeige: (id: string, gesperrt: boolean, bestaetigt: boolean) => void;
+    // vom Display bestätigter Stand
+    zeige: (id: string, gesperrt: boolean) => void;
     zeigeAlle: (gesperrt: boolean) => void;
     ereignis: (id: string, ereignis: 'entsperrt' | 'fehlversuche') => void;
     antwortMs?: number;
@@ -66,9 +67,6 @@ export class Sperre {
                 await this.setze(0);
             }
             this.o.zeigeAlle(this.gesperrt);
-            for (const id of await this.o.displays()) {
-                this.o.zeige(id, this.gesperrt, false);
-            }
         });
     }
 
@@ -112,7 +110,7 @@ export class Sperre {
             }
             if (n.stand === 'aus') {
                 if (!this.gesperrt) {
-                    this.o.zeige(id, false, true);
+                    this.o.zeige(id, false);
                 }
                 return;
             }
@@ -121,13 +119,13 @@ export class Sperre {
             }
             this.fristAus(id);
             if (n.stand === 'gesperrt') {
-                this.o.zeige(id, true, true);
+                this.o.zeige(id, true);
                 return;
             }
             await this.setze(0);
             this.o.log.info(`Sperrmodus mit Code aufgehoben an ${id}, alle Displays sind frei`);
             this.o.zeigeAlle(false);
-            this.o.zeige(id, false, true);
+            this.o.zeige(id, false);
             for (const d of await this.o.displays()) {
                 if (d !== id) {
                     this.uebertrage(d);
@@ -153,7 +151,6 @@ export class Sperre {
         this.fristAus(id);
         const nr = this.nr;
         const an = this.gesperrt;
-        this.o.zeige(id, an, false);
         if (!this.o.sende(id, an ? { t: 'sperre', an, nr, salz: this.salz, hash: this.hash } : { t: 'sperre', an })) {
             return; // bekommt den Stand bei der nächsten Anmeldung
         }

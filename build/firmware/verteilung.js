@@ -29,15 +29,21 @@ class Firmwareverteilung {
     this.o = o;
   }
   lieferungen = /* @__PURE__ */ new Map();
+  staende = /* @__PURE__ */ new Map();
   laeuft(id) {
     const l = this.lieferungen.get(id);
     return l !== void 0 && Date.now() - l.zuletzt < 12e4;
+  }
+  // Verlauf des letzten Updates, für den Dialog im Admin
+  stand(id) {
+    return this.staende.get(id);
   }
   // Gibt den Befehl für das Display zurück; die Daten bleiben bis zum Ende oder 2 min ohne Anfrage bereit
   biete(id, daten) {
     const abbild = (0, import_abbild.leseAbbild)(daten);
     const jetzt = Date.now();
     this.lieferungen.set(id, { daten, abbild, seit: jetzt, zuletzt: jetzt });
+    this.staende.set(id, { stand: "laedt", prozent: 0 });
     this.o.fortschritt(id, `angeboten: ${abbild.version}`, 0);
     return { version: abbild.version, groesse: abbild.groesse, sha256: abbild.sha256 };
   }
@@ -58,6 +64,7 @@ class Firmwareverteilung {
     if (n.t === "update") {
       const prozent = (_a = n.prozent) != null ? _a : n.stand === "fertig" ? 100 : 0;
       const text = n.stand === "laedt" ? "l\xE4dt" : n.stand === "fertig" ? "geschrieben, startet neu" : `Fehler: ${(_b = n.text) != null ? _b : ""}`;
+      this.staende.set(id, { stand: n.stand, prozent, text: n.text });
       this.o.fortschritt(id, text, prozent);
       if (n.stand !== "laedt") {
         if (l) {

@@ -15,6 +15,12 @@ interface Lieferung {
     zuletzt: number;
 }
 
+export interface Updatestand {
+    stand: 'laedt' | 'fertig' | 'fehler';
+    prozent: number;
+    text?: string;
+}
+
 export interface VerteilungOptionen {
     log: Protokoll;
     // Stand und Fortschritt für die Datenpunkte update.*
@@ -23,6 +29,7 @@ export interface VerteilungOptionen {
 
 export class Firmwareverteilung {
     private readonly lieferungen = new Map<string, Lieferung>();
+    private readonly staende = new Map<string, Updatestand>();
 
     public constructor(private readonly o: VerteilungOptionen) {}
 
@@ -31,11 +38,17 @@ export class Firmwareverteilung {
         return l !== undefined && Date.now() - l.zuletzt < 120_000;
     }
 
+    // Verlauf des letzten Updates, für den Dialog im Admin
+    public stand(id: string): Updatestand | undefined {
+        return this.staende.get(id);
+    }
+
     // Gibt den Befehl für das Display zurück; die Daten bleiben bis zum Ende oder 2 min ohne Anfrage bereit
     public biete(id: string, daten: Buffer): { version: string; groesse: number; sha256: string } {
         const abbild = leseAbbild(daten);
         const jetzt = Date.now();
         this.lieferungen.set(id, { daten, abbild, seit: jetzt, zuletzt: jetzt });
+        this.staende.set(id, { stand: 'laedt', prozent: 0 });
         this.o.fortschritt(id, `angeboten: ${abbild.version}`, 0);
         return { version: abbild.version, groesse: abbild.groesse, sha256: abbild.sha256 };
     }
@@ -62,6 +75,7 @@ export class Firmwareverteilung {
                     : n.stand === 'fertig'
                       ? 'geschrieben, startet neu'
                       : `Fehler: ${n.text ?? ''}`;
+            this.staende.set(id, { stand: n.stand, prozent, text: n.text });
             this.o.fortschritt(id, text, prozent);
             if (n.stand !== 'laedt') {
                 if (l) {

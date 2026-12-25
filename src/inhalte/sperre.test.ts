@@ -14,7 +14,7 @@ interface An {
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 function aufbau(code = '4711', gespeichert: unknown = {}, verbunden = ['a', 'b']) {
     const gesendet: [string, An][] = [];
-    const punkte: Record<string, [boolean, boolean]> = {};
+    const punkte: Record<string, boolean> = {};
     const ereignisse: string[] = [];
     const warnungen: string[] = [];
     const z = { stand: gespeichert, alle: undefined as boolean | undefined, displays: ['a', 'b'], verbunden };
@@ -35,7 +35,7 @@ function aufbau(code = '4711', gespeichert: unknown = {}, verbunden = ['a', 'b']
             gesendet.push([id, n as An]);
             return true;
         },
-        zeige: (id, g, b) => (punkte[id] = [g, b]),
+        zeige: (id, g) => (punkte[id] = g),
         zeigeAlle: g => (z.alle = g),
         ereignis: (id, e) => ereignisse.push(`${id}:${e}`),
         antwortMs: 5,
@@ -53,9 +53,9 @@ describe('Sperrmodus', () => {
         expect(n.hash).to.equal(createHash('sha256').update(`${n.salz}4711`).digest('hex'));
         expect(JSON.stringify(n)).not.to.contain('"4711"');
         expect(z.alle).to.equal(true);
-        expect(punkte.a).to.deep.equal([true, false]);
+        expect(punkte.a).to.equal(undefined); // erst mit der Bestätigung
         await s.nachricht('a', { t: 'sperre', stand: 'gesperrt', nr: n.nr });
-        expect(punkte.a).to.deep.equal([true, true]);
+        expect(punkte.a).to.equal(true);
         s.beende();
     });
 
@@ -69,9 +69,9 @@ describe('Sperrmodus', () => {
         expect(gesendet).to.deep.equal([['b', { t: 'sperre', an: false }]]);
         expect(z.alle).to.equal(false);
         expect(z.stand).to.deep.equal({ nr: 0 });
-        expect(punkte.a).to.deep.equal([false, true]);
+        expect(punkte.a).to.equal(false);
         await s.nachricht('b', { t: 'sperre', stand: 'aus', nr: 0 });
-        expect(punkte.b).to.deep.equal([false, true]);
+        expect(punkte.b).to.equal(false);
         expect(ereignisse).to.deep.equal(['a:entsperrt']);
         s.beende();
     });
@@ -95,7 +95,7 @@ describe('Sperrmodus', () => {
             await s.schalte(true);
             expect(gesendet).to.deep.equal([]);
             expect(z.alle).to.equal(false);
-            expect(punkte.a[0]).to.equal(false);
+            expect(punkte.a).to.equal(undefined);
             expect(warnungen).to.have.length(1);
         }
     });
@@ -118,7 +118,7 @@ describe('Sperrmodus', () => {
         await s.starte();
         await s.schalte(true);
         expect(gesendet).to.deep.equal([]);
-        expect(punkte.a).to.deep.equal([true, false]);
+        expect(punkte.a).to.equal(undefined);
         z.verbunden = ['a'];
         await s.angemeldet('a');
         expect(gesendet[0][1].an).to.equal(true);
