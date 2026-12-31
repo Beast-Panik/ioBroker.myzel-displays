@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.23",
+        "version": "0.1.24",
         "news": {
+            "0.1.24": {
+                "en": "Floor plan: a room is now highlighted while a sensor reports motion or presence, no longer while a light is on; a yellow lamp at the bottom right shows that at least one light is on (Tab5 firmware 0.14.1)",
+                "de": "Grundriss: ein Raum ist jetzt hell hinterlegt, solange ein Melder dort Bewegung oder Präsenz meldet, nicht mehr, solange Licht brennt; eine gelbe Lampe unten rechts zeigt, dass mindestens ein Licht an ist (Tab5-Firmware 0.14.1)"
+            },
             "0.1.23": {
                 "en": "Floor plan: a green bust at the bottom right of a room shows that a presence sensor detects someone there; plain motion does not count, and a motion or presence sensor is never taken for the room temperature (Tab5 firmware 0.14.0)",
                 "de": "Grundriss: eine grüne Büste unten rechts im Raum zeigt, dass ein Präsenzmelder dort jemanden erkennt; bloße Bewegung zählt nicht, und ein Bewegungs- oder Präsenzmelder gilt nie als Raumtemperatur (Tab5-Firmware 0.14.0)"

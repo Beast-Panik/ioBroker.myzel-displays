@@ -1186,6 +1186,12 @@
                         "null"
                     ]
                 },
+                "bewegung": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
                 "geraete": {
                     "type": "array",
                     "maxItems": 12,

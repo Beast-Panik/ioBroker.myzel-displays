@@ -20,7 +20,7 @@ import {
     weissAus,
     weissZu,
 } from './format';
-import { type Plan, type Raumgeraet, geraetId, grundrissInhalt, istMelder, istPraesenz, raumId } from './grundriss';
+import { type Plan, type Raumgeraet, geraetId, grundrissInhalt, istBewegung, istPraesenz, raumId } from './grundriss';
 import type {
     Abfall,
     Befehl,
@@ -595,12 +595,16 @@ export class Verteiler {
         return this.infos.get(dp);
     }
 
-    // Temperatur vom ersten Messwert, sonst vom Thermostat; Licht: an, sobald eines brennt; belegt, sobald ein Präsenzmelder jemanden erkennt
+    // Temperatur vom ersten Messwert, sonst vom Thermostat; Licht: an, sobald eines brennt; belegt und bewegung nach den
+    // Präsenz- und Bewegungsmeldern des Raums
     private async rechneRaum(d: Display, raum: { name: string; geraete: string[] }): Promise<Raum> {
+        // einer genügt; unbekannt nur, solange keiner etwas gesagt hat
+        const oder = (a: boolean | null, b: boolean | null): boolean | null => (a || b ? true : (b ?? a));
         let mess: { wert: string; zusatz?: string } | undefined;
         let ist: string | undefined;
         let licht: boolean | null = null;
         let belegt: boolean | null = null;
+        let bewegung: boolean | null = null;
         for (const id of raum.geraete) {
             const q = d.quellen.get(id);
             if (!q) {
@@ -608,14 +612,18 @@ export class Verteiler {
             }
             if (q.art === 'licht') {
                 const an = alsJaNein((await this.zustand(q.dp))?.val);
-                licht = licht === true || an === true ? true : (an ?? licht);
+                licht = oder(licht, an);
             } else if (q.art === 'messwerte') {
                 const z = q.zeilen[0];
-                for (const dp of [z.dp, z.dp2].filter(istPraesenz)) {
-                    const da = alsJaNein((await this.zustand(dp))?.val);
-                    belegt = belegt === true || da === true ? true : (da ?? belegt);
+                for (const dp of [z.dp, z.dp2]) {
+                    if (istPraesenz(dp)) {
+                        belegt = oder(belegt, alsJaNein((await this.zustand(dp))?.val));
+                    } else if (istBewegung(dp)) {
+                        bewegung = oder(bewegung, alsJaNein((await this.zustand(dp))?.val));
+                    }
                 }
-                if (mess || istMelder(z.dp)) {
+                // ein Melder ist nie die Temperatur des Raums
+                if (mess || istPraesenz(z.dp) || istBewegung(z.dp)) {
                     continue;
                 }
                 const [s, i, s2, i2] = [
@@ -639,6 +647,7 @@ export class Verteiler {
             ...(mess ?? (ist === undefined ? {} : { wert: ist })),
             licht,
             belegt,
+            bewegung,
             geraete: raum.geraete,
         };
     }

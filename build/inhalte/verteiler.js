@@ -475,13 +475,16 @@ class Verteiler {
     }
     return this.infos.get(dp);
   }
-  // Temperatur vom ersten Messwert, sonst vom Thermostat; Licht: an, sobald eines brennt; belegt, sobald ein Präsenzmelder jemanden erkennt
+  // Temperatur vom ersten Messwert, sonst vom Thermostat; Licht: an, sobald eines brennt; belegt und bewegung nach den
+  // Präsenz- und Bewegungsmeldern des Raums
   async rechneRaum(d, raum) {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
+    const oder = (a, b) => a || b ? true : b != null ? b : a;
     let mess;
     let ist;
     let licht = null;
     let belegt = null;
+    let bewegung = null;
     for (const id of raum.geraete) {
       const q = d.quellen.get(id);
       if (!q) {
@@ -489,14 +492,17 @@ class Verteiler {
       }
       if (q.art === "licht") {
         const an = (0, import_format.alsJaNein)((_a = await this.zustand(q.dp)) == null ? void 0 : _a.val);
-        licht = licht === true || an === true ? true : an != null ? an : licht;
+        licht = oder(licht, an);
       } else if (q.art === "messwerte") {
         const z = q.zeilen[0];
-        for (const dp of [z.dp, z.dp2].filter(import_grundriss.istPraesenz)) {
-          const da = (0, import_format.alsJaNein)((_b = await this.zustand(dp)) == null ? void 0 : _b.val);
-          belegt = belegt === true || da === true ? true : da != null ? da : belegt;
+        for (const dp of [z.dp, z.dp2]) {
+          if ((0, import_grundriss.istPraesenz)(dp)) {
+            belegt = oder(belegt, (0, import_format.alsJaNein)((_b = await this.zustand(dp)) == null ? void 0 : _b.val));
+          } else if ((0, import_grundriss.istBewegung)(dp)) {
+            bewegung = oder(bewegung, (0, import_format.alsJaNein)((_c = await this.zustand(dp)) == null ? void 0 : _c.val));
+          }
         }
-        if (mess || (0, import_grundriss.istMelder)(z.dp)) {
+        if (mess || (0, import_grundriss.istPraesenz)(z.dp) || (0, import_grundriss.istBewegung)(z.dp)) {
           continue;
         }
         const [s, i, s2, i2] = [
@@ -511,7 +517,7 @@ class Verteiler {
         };
       } else if (q.art === "thermostat" && q.dp && ist === void 0) {
         const i = await this.info(q.dp);
-        ist = i ? (0, import_format.formatiere)((_c = await this.zustand(q.dp)) == null ? void 0 : _c.val, i, 16) : void 0;
+        ist = i ? (0, import_format.formatiere)((_d = await this.zustand(q.dp)) == null ? void 0 : _d.val, i, 16) : void 0;
       }
     }
     return {
@@ -520,6 +526,7 @@ class Verteiler {
       ...mess != null ? mess : ist === void 0 ? {} : { wert: ist },
       licht,
       belegt,
+      bewegung,
       geraete: raum.geraete
     };
   }

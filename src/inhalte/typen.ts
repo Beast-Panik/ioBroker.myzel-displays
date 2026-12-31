@@ -216,6 +216,8 @@ export interface Raum {
     licht: boolean | null;
     // erkennt mindestens ein Präsenzmelder jemanden; null: keiner im Raum oder unbekannt
     belegt: boolean | null;
+    // meldet mindestens ein Bewegungsmelder Bewegung; null: keiner im Raum oder unbekannt
+    bewegung: boolean | null;
     geraete: string[];
 }
 

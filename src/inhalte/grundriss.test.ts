@@ -9,6 +9,7 @@ import {
     gedreht,
     geraetErkennen,
     gruppenInstanzen,
+    istBewegung,
     istPraesenz,
     planAus,
     raumPassend,
@@ -255,6 +256,7 @@ describe('Grundriss', () => {
             zusatz: '48 %',
             licht: false,
             belegt: null,
+            bewegung: null,
             geraete: ['r0g0', 'r0g1'],
         });
         expect(a.inhalte.r1).to.deep.include({ licht: null, geraete: [] });
@@ -268,6 +270,31 @@ describe('Grundriss', () => {
         a.v.nachricht('x', { t: 'ereignis', n: 2, inhalt: 'r0', setze: { an: true } });
         await warte();
         expect(a.quittungen[1]).to.deep.include({ ok: false });
+        a.v.beende();
+    });
+
+    it('meldet Bewegung unabhängig vom Licht', async () => {
+        for (const dp of ['a.0.x.occupancy', 'a.0.x.motion', 'a.0.x.pir_detection', 'a.0.Bewegung']) {
+            expect([istBewegung(dp), istPraesenz(dp)], dp).to.deep.equal([true, false]);
+        }
+        for (const dp of ['', 'a.0.x.presence', 'a.0.x.occupancy_1', 'a.0.x.opened', 'a.0.x.pir_detection_interval']) {
+            expect(istBewegung(dp), dp).to.equal(false);
+        }
+        const a = await starte([kachel('0')], true, [
+            { raum: 'wohnzimmer', art: 'messwerte', titel: 'Bewegung', dp: 'm.pir_detection' },
+            { raum: 'wohnzimmer', art: 'messwerte', titel: 'Anwesend', dp: 'm.presence' },
+        ]);
+        for (const [dp, val, bewegung, belegt] of [
+            ['l.an', true, null, null],
+            ['m.presence', true, null, true],
+            ['m.pir_detection', true, true, true],
+            ['m.presence', false, true, false],
+            ['m.pir_detection', false, false, false],
+        ] as const) {
+            a.v.zustandGeaendert(dp, { val, ts: 3 });
+            await warte();
+            expect(a.inhalte.r0, `${dp} ${val}`).to.deep.include({ bewegung, belegt, wert: '21,4°' });
+        }
         a.v.beende();
     });
 

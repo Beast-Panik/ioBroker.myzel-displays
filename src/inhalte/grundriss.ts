@@ -215,9 +215,8 @@ const PRAESENZ = /\.(presence|occupancy_\d+|anwesen(d|heit))$/i;
 // Datenpunkt eines Präsenzmelders (auch je Zone), nach dem Namen; bloße Bewegung (occupancy, motion, PIR) zählt nicht
 export const istPraesenz = (dp: string): boolean => PRAESENZ.test(dp);
 
-// Präsenz oder bloße Bewegung: nie die Temperatur eines Raums
-export const istMelder = (dp: string): boolean =>
-    istPraesenz(dp) || /\.(occupancy|motion|pir_detection|bewegung)$/i.test(dp);
+// Datenpunkt eines Bewegungsmelders, nach dem Namen
+export const istBewegung = (dp: string): boolean => /\.(occupancy|motion|pir_detection|bewegung)$/i.test(dp);
 
 // ---------- Vorschlag aus den Räumen von ioBroker ----------
 
