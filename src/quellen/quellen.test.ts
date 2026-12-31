@@ -3,7 +3,7 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { adapterPruefer } from '../displays/dienst';
 import { leseAbbild, vergleicheVersion } from '../firmware/abbild';
 import type { Ziel } from '../inhalte/verteiler';
-import { Firmwareverteilung } from '../firmware/verteilung';
+import { Firmwareverteilung, TEIL_MAX } from '../firmware/verteilung';
 import type { Abrufer } from './abruf';
 import { holeKatalog, holeTafel, mittelAus } from './livehub';
 import { bereinige, leseFeed } from './rss';
@@ -215,7 +215,7 @@ describe('Firmware-Abbild', () => {
                 teile.push(Buffer.from((n as { daten: string }).daten, 'base64url'));
             },
         };
-        for (let ab = 0; ab < daten.length; ab += 16384) {
+        for (let ab = 0; ab < daten.length; ab += TEIL_MAX) {
             v.nachricht('tab5-e30d86', { t: 'hole', ab, laenge: 32768 }, ziel);
         }
         expect(Buffer.concat(teile).equals(daten)).to.equal(true);
@@ -243,15 +243,15 @@ describe('Firmware-Abbild', () => {
             sende: () => undefined,
         });
         const lade = (v: Firmwareverteilung, ziel: Ziel, bis = daten.length): void => {
-            for (let ab = 0; ab < bis; ab += 16384) {
-                v.nachricht(id, { t: 'hole', ab, laenge: 16384 }, ziel);
+            for (let ab = 0; ab < bis; ab += TEIL_MAX) {
+                v.nachricht(id, { t: 'hole', ab, laenge: TEIL_MAX }, ziel);
             }
         };
 
         // mitten im Laden getrennt; ein Nachzügler ändert daran nichts, ein neuer Versuch schon
         let { v, stand } = starte();
         const alt = neuesZiel();
-        lade(v, alt, 16384);
+        lade(v, alt, TEIL_MAX);
         v.nachricht(id, { t: 'update', stand: 'laedt', prozent: 40 }, alt);
         v.getrennt(id, neuesZiel());
         expect(v.stand(id)?.stand).to.equal('laedt');
@@ -264,7 +264,7 @@ describe('Firmware-Abbild', () => {
         expect(v.stand(id)?.stand).to.equal('laedt');
 
         // neue Verbindung, bevor die alte als beendet gilt (Display neu gestartet)
-        lade(v, alt, 16384);
+        lade(v, alt, TEIL_MAX);
         v.angemeldet(id, neuesZiel());
         expect(v.stand(id)).to.include({ stand: 'fehler' });
         v.beende();
@@ -284,7 +284,7 @@ describe('Firmware-Abbild', () => {
 
         // verbunden, aber es kommt nichts mehr
         ({ v, stand } = starte());
-        lade(v, alt, 16384);
+        lade(v, alt, TEIL_MAX);
         await new Promise(r => setTimeout(r, 60));
         expect(stand.at(-1)).to.contain('Display lädt nicht weiter');
         expect(v.laeuft(id)).to.equal(false);

@@ -23,7 +23,7 @@ __export(verteilung_exports, {
 });
 module.exports = __toCommonJS(verteilung_exports);
 var import_abbild = require("./abbild");
-const TEIL_MAX = 16 * 1024;
+const TEIL_MAX = 4 * 1024;
 const STILLSTAND_MS = 6e4;
 class Firmwareverteilung {
   constructor(o) {

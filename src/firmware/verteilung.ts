@@ -6,7 +6,9 @@ import { type Abbild, leseAbbild } from './abbild';
 // Firmware über die bestehende TLS-Verbindung (KONZEPT-DISPLAYS.md 0.3): Der Adapter bietet ein Abbild an, das Display
 // holt es in Teilen (hole → teil), prüft Signatur, Modell und Version, schreibt es in den freien Platz und startet neu.
 
-export const TEIL_MAX = 16 * 1024;
+// Klein genug, dass ein Display mit wenig freiem internem Speicher jedes Teil annehmen kann. Bei 16 KB (so viel fragt
+// das Tab5 an) riss dort die Verbindung zum Funkchip ab, und es startete mitten im Laden neu.
+export const TEIL_MAX = 4 * 1024;
 // So lange darf ein verbundenes Display beim Laden schweigen
 const STILLSTAND_MS = 60_000;
 
