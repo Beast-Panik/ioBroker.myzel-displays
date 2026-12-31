@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.22",
+        "version": "0.1.23",
         "news": {
+            "0.1.23": {
+                "en": "Floor plan: a green bust at the bottom right of a room shows that a presence sensor detects someone there; plain motion does not count, and a motion or presence sensor is never taken for the room temperature (Tab5 firmware 0.14.0)",
+                "de": "Grundriss: eine grüne Büste unten rechts im Raum zeigt, dass ein Präsenzmelder dort jemanden erkennt; bloße Bewegung zählt nicht, und ein Bewegungs- oder Präsenzmelder gilt nie als Raumtemperatur (Tab5-Firmware 0.14.0)"
+            },
             "0.1.22": {
                 "en": "Floor plan: the device suggestion leaves out lights that belong to a Zigbee2MQTT group shown on a room card, the group is enough; if the groups cannot be read, single Zigbee lights are left out and the message says so",
                 "de": "Grundriss: der Gerätevorschlag lässt Lichter weg, die in einer Zigbee2MQTT-Gruppe auf einer Raumkarte stecken, die Gruppe genügt; sind die Gruppen nicht lesbar, bleiben einzelne Zigbee-Lichter weg und die Meldung nennt das"

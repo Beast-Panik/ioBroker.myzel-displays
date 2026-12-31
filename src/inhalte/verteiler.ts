@@ -20,7 +20,7 @@ import {
     weissAus,
     weissZu,
 } from './format';
-import { type Plan, type Raumgeraet, geraetId, grundrissInhalt, raumId } from './grundriss';
+import { type Plan, type Raumgeraet, geraetId, grundrissInhalt, istMelder, istPraesenz, raumId } from './grundriss';
 import type {
     Abfall,
     Befehl,
@@ -595,11 +595,12 @@ export class Verteiler {
         return this.infos.get(dp);
     }
 
-    // Temperatur vom ersten Messwert, sonst vom Thermostat; Licht: an, sobald eines brennt
+    // Temperatur vom ersten Messwert, sonst vom Thermostat; Licht: an, sobald eines brennt; belegt, sobald ein Präsenzmelder jemanden erkennt
     private async rechneRaum(d: Display, raum: { name: string; geraete: string[] }): Promise<Raum> {
         let mess: { wert: string; zusatz?: string } | undefined;
         let ist: string | undefined;
         let licht: boolean | null = null;
+        let belegt: boolean | null = null;
         for (const id of raum.geraete) {
             const q = d.quellen.get(id);
             if (!q) {
@@ -608,8 +609,15 @@ export class Verteiler {
             if (q.art === 'licht') {
                 const an = alsJaNein((await this.zustand(q.dp))?.val);
                 licht = licht === true || an === true ? true : (an ?? licht);
-            } else if (q.art === 'messwerte' && !mess) {
+            } else if (q.art === 'messwerte') {
                 const z = q.zeilen[0];
+                for (const dp of [z.dp, z.dp2].filter(istPraesenz)) {
+                    const da = alsJaNein((await this.zustand(dp))?.val);
+                    belegt = belegt === true || da === true ? true : (da ?? belegt);
+                }
+                if (mess || istMelder(z.dp)) {
+                    continue;
+                }
                 const [s, i, s2, i2] = [
                     await this.zustand(z.dp),
                     await this.info(z.dp),
@@ -630,6 +638,7 @@ export class Verteiler {
             titel: raum.name,
             ...(mess ?? (ist === undefined ? {} : { wert: ist })),
             licht,
+            belegt,
             geraete: raum.geraete,
         };
     }

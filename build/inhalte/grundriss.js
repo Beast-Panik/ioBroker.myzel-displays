@@ -27,6 +27,8 @@ __export(grundriss_exports, {
   geraetId: () => geraetId,
   grundrissInhalt: () => grundrissInhalt,
   gruppenInstanzen: () => gruppenInstanzen,
+  istMelder: () => istMelder,
+  istPraesenz: () => istPraesenz,
   planAus: () => planAus,
   raumId: () => raumId,
   raumPassend: () => raumPassend,
@@ -184,6 +186,9 @@ function raumgeraeteAus(w) {
   }
   return r;
 }
+const PRAESENZ = /\.(presence|occupancy_\d+|anwesen(d|heit))$/i;
+const istPraesenz = (dp) => PRAESENZ.test(dp);
+const istMelder = (dp) => istPraesenz(dp) || /\.(occupancy|motion|pir_detection|bewegung)$/i.test(dp);
 const AUSGELASSEN = /^(alexa2|awtrix[^.]*|needalabel|info|admin)\.|^myzel-displays\.\d+\.displays\./;
 function geraetErkennen(m) {
   if (AUSGELASSEN.test(m.id)) {
@@ -336,6 +341,8 @@ function vorschlag(plan, raeume, vorhanden, gruppen = /* @__PURE__ */ new Map())
   geraetId,
   grundrissInhalt,
   gruppenInstanzen,
+  istMelder,
+  istPraesenz,
   planAus,
   raumId,
   raumPassend,

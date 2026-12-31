@@ -1180,6 +1180,12 @@
                         "null"
                     ]
                 },
+                "belegt": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
                 "geraete": {
                     "type": "array",
                     "maxItems": 12,

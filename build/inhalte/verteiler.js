@@ -475,12 +475,13 @@ class Verteiler {
     }
     return this.infos.get(dp);
   }
-  // Temperatur vom ersten Messwert, sonst vom Thermostat; Licht: an, sobald eines brennt
+  // Temperatur vom ersten Messwert, sonst vom Thermostat; Licht: an, sobald eines brennt; belegt, sobald ein Präsenzmelder jemanden erkennt
   async rechneRaum(d, raum) {
-    var _a, _b;
+    var _a, _b, _c;
     let mess;
     let ist;
     let licht = null;
+    let belegt = null;
     for (const id of raum.geraete) {
       const q = d.quellen.get(id);
       if (!q) {
@@ -489,8 +490,15 @@ class Verteiler {
       if (q.art === "licht") {
         const an = (0, import_format.alsJaNein)((_a = await this.zustand(q.dp)) == null ? void 0 : _a.val);
         licht = licht === true || an === true ? true : an != null ? an : licht;
-      } else if (q.art === "messwerte" && !mess) {
+      } else if (q.art === "messwerte") {
         const z = q.zeilen[0];
+        for (const dp of [z.dp, z.dp2].filter(import_grundriss.istPraesenz)) {
+          const da = (0, import_format.alsJaNein)((_b = await this.zustand(dp)) == null ? void 0 : _b.val);
+          belegt = belegt === true || da === true ? true : da != null ? da : belegt;
+        }
+        if (mess || (0, import_grundriss.istMelder)(z.dp)) {
+          continue;
+        }
         const [s, i, s2, i2] = [
           await this.zustand(z.dp),
           await this.info(z.dp),
@@ -503,7 +511,7 @@ class Verteiler {
         };
       } else if (q.art === "thermostat" && q.dp && ist === void 0) {
         const i = await this.info(q.dp);
-        ist = i ? (0, import_format.formatiere)((_b = await this.zustand(q.dp)) == null ? void 0 : _b.val, i, 16) : void 0;
+        ist = i ? (0, import_format.formatiere)((_c = await this.zustand(q.dp)) == null ? void 0 : _c.val, i, 16) : void 0;
       }
     }
     return {
@@ -511,6 +519,7 @@ class Verteiler {
       titel: raum.name,
       ...mess != null ? mess : ist === void 0 ? {} : { wert: ist },
       licht,
+      belegt,
       geraete: raum.geraete
     };
   }

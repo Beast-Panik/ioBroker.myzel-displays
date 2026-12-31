@@ -9,6 +9,7 @@ import {
     gedreht,
     geraetErkennen,
     gruppenInstanzen,
+    istPraesenz,
     planAus,
     raumPassend,
     raumgeraeteAus,
@@ -190,7 +191,7 @@ describe('Grundriss', () => {
     });
 
     // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-    const starte = async (kacheln: unknown[], mitPlan = true) => {
+    const starte = async (kacheln: unknown[], mitPlan = true, melder: unknown[] = []) => {
         const pruefer = adapterPruefer();
         const inhalte: Record<string, Record<string, unknown>> = {};
         const pakete: number[] = [];
@@ -220,6 +221,7 @@ describe('Grundriss', () => {
             grundriss: {
                 ...(mitPlan ? { plan } : {}),
                 geraete: raumgeraeteAus([
+                    ...melder,
                     { raum: 'wohnzimmer', art: 'licht', titel: 'Decke', dp: 'l.an', dp2: 'l.hell' },
                     { raum: 'wohnzimmer', art: 'messwerte', titel: 'Klima', dp: 't.ist', dp2: 't.feuchte' },
                 ]),
@@ -252,6 +254,7 @@ describe('Grundriss', () => {
             wert: '21,4°',
             zusatz: '48 %',
             licht: false,
+            belegt: null,
             geraete: ['r0g0', 'r0g1'],
         });
         expect(a.inhalte.r1).to.deep.include({ licht: null, geraete: [] });
@@ -265,6 +268,49 @@ describe('Grundriss', () => {
         a.v.nachricht('x', { t: 'ereignis', n: 2, inhalt: 'r0', setze: { an: true } });
         await warte();
         expect(a.quittungen[1]).to.deep.include({ ok: false });
+        a.v.beende();
+    });
+
+    it('meldet belegte Räume', async () => {
+        for (const dp of ['a.0.x.presence', 'a.0.x.occupancy_3', 'a.0.Anwesend']) {
+            expect(istPraesenz(dp), dp).to.equal(true);
+        }
+        for (const dp of [
+            '',
+            'a.0.x.opened',
+            'a.0.x.occupancy',
+            'a.0.x.motion',
+            'a.0.x.pir_detection',
+            'a.0.x.presence_delay_1',
+        ]) {
+            expect(istPraesenz(dp), dp).to.equal(false);
+        }
+        const melder = (titel: string, dp: string, dp2 = ''): object => ({
+            raum: 'wohnzimmer',
+            art: 'messwerte',
+            titel,
+            dp,
+            dp2,
+        });
+        const a = await starte([kachel('0')], true, [
+            melder('Bewegung', 'm.occupancy'),
+            melder('Zonen', 'm.occupancy_1', 'm.occupancy_2'),
+            melder('Klima', 't.ist', 't.feuchte'),
+        ]);
+        // unbekannt, solange kein Melder etwas gesagt hat; ein Melder ist nie die Temperatur des Raums
+        expect(a.inhalte.r0).to.deep.include({ belegt: null, wert: '21,4°' });
+        for (const [dp, val, soll] of [
+            ['m.occupancy', true, null],
+            ['m.occupancy_1', false, false],
+            ['m.occupancy_2', true, true],
+            ['m.occupancy_1', true, true],
+            ['m.occupancy_2', false, true],
+            ['m.occupancy_1', false, false],
+        ] as const) {
+            a.v.zustandGeaendert(dp, { val, ts: 3 });
+            await warte();
+            expect(a.inhalte.r0.belegt, `${dp} ${val}`).to.equal(soll);
+        }
         a.v.beende();
     });
 
