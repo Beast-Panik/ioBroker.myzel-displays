@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.24",
+        "version": "0.1.25",
         "news": {
+            "0.1.25": {
+                "en": "An interrupted firmware update is now reported as cancelled instead of staying at “loading”; displays report why they restarted (info.neustart), unexpected restarts also appear in the log (Tab5 firmware 0.14.2)",
+                "de": "Ein unterbrochenes Firmware-Update wird jetzt als abgebrochen gemeldet, statt bei „lädt“ stehenzubleiben; Displays melden, warum sie neu gestartet sind (info.neustart), unerwartete Neustarts stehen auch im Protokoll (Tab5-Firmware 0.14.2)"
+            },
             "0.1.24": {
                 "en": "Floor plan: a room is now highlighted while a sensor reports motion or presence, no longer while a light is on; a yellow lamp at the bottom right shows that at least one light is on (Tab5 firmware 0.14.1)",
                 "de": "Grundriss: ein Raum ist jetzt hell hinterlegt, solange ein Melder dort Bewegung oder Präsenz meldet, nicht mehr, solange Licht brennt; eine gelbe Lampe unten rechts zeigt, dass mindestens ein Licht an ist (Tab5-Firmware 0.14.1)"

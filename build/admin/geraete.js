@@ -999,7 +999,7 @@ class Verwaltung {
   // Zeigt den Fortschritt, bis sich das Display mit der neuen Firmware meldet. Das Update läuft auch weiter, wenn der
   // Admin geschlossen wird.
   async updateAbwarten(b, firmware, ctx, id, wer, vorher, version) {
-    var _a, _b, _c, _d;
+    var _a, _b, _c, _d, _e;
     const title = { de: `Firmware ${version} f\xFCr ${wer}`, en: `Firmware ${version} for ${wer}` };
     const anzeige = await ctx.openProgress(title, { indeterminate: false, value: 0 });
     const ende = Date.now() + ((_a = this.o.updateMs) != null ? _a : 5 * 6e4);
@@ -1008,7 +1008,10 @@ class Verwaltung {
       while (Date.now() < ende) {
         const s = firmware.stand(id);
         if ((s == null ? void 0 : s.stand) === "fehler") {
-          return { de: `Update abgebrochen: ${(_b = s.text) != null ? _b : ""}`, en: `Update cancelled: ${(_c = s.text) != null ? _c : ""}` };
+          return {
+            de: `Update abgebrochen: ${(_b = s.text) != null ? _b : ""}`,
+            en: `Update cancelled: ${(_d = (_c = s.en) != null ? _c : s.text) != null ? _d : ""}`
+          };
         }
         if ((s == null ? void 0 : s.stand) === "fertig") {
           const verbunden = b.dienst.verbunden(id);
@@ -1030,7 +1033,7 @@ class Verwaltung {
             label: { de: "Startet neu", en: "Restarting" }
           });
         } else {
-          const value = (_d = s == null ? void 0 : s.prozent) != null ? _d : 0;
+          const value = (_e = s == null ? void 0 : s.prozent) != null ? _e : 0;
           await anzeige.update({ title, indeterminate: false, value, label: `${value} %` });
         }
         await new Promise((r) => setTimeout(r, Math.min(this.taktMs, 1e3)));

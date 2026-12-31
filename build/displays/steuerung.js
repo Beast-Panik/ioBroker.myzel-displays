@@ -24,7 +24,8 @@ __export(steuerung_exports, {
   befehlAus: () => befehlAus,
   datenpunkteAus: () => datenpunkteAus,
   durchsageAus: () => durchsageAus,
-  meldungAus: () => meldungAus
+  meldungAus: () => meldungAus,
+  neustartText: () => neustartText
 });
 module.exports = __toCommonJS(steuerung_exports);
 const n = (de, en) => ({ de, en });
@@ -205,6 +206,13 @@ const MESSWERTE = {
     read: true,
     write: false
   },
+  "info.neustart": {
+    name: n("Letzter Neustart", "Last restart"),
+    type: "string",
+    role: "text",
+    read: true,
+    write: false
+  },
   "ereignisse.letztes": {
     name: n("Letzte Eingabe (JSON)", "Last input (JSON)"),
     type: "string",
@@ -294,6 +302,48 @@ function meldungAus(val) {
   }
   return { titel: "Meldung", text: s.slice(0, 500) };
 }
+const NEUSTARTGRUND = {
+  strom: "Strom eingeschaltet",
+  usb: "\xFCber USB neu gestartet",
+  absturz: "Absturz",
+  watchdog: "hing, vom Watchdog neu gestartet",
+  watchdogInterrupt: "hing, vom Interrupt-Watchdog neu gestartet",
+  watchdogHardware: "hing, vom Hardware-Watchdog neu gestartet",
+  unterspannung: "Unterspannung",
+  spannungseinbruch: "Spannungseinbruch",
+  blockiert: "Prozessor blockiert"
+};
+const UPDATE_TASK = "myzel-link";
+function neustartText(s) {
+  var _a;
+  let text = (_a = NEUSTARTGRUND[s.grund]) != null ? _a : `Grund ${s.grund}`;
+  let unerwartet = !["strom", "usb"].includes(s.grund);
+  if (s.grund === "software" && !s.zweck && !s.task) {
+    return { text: "durch Software, n\xE4here Angaben fehlen", unerwartet: false };
+  }
+  if (s.grund === "software") {
+    const zweck = s.zweck || (s.task === UPDATE_TASK ? "Firmware-Update" : "");
+    unerwartet = !zweck;
+    text = zweck ? `gewollt: ${zweck}` : `vom System ausgel\xF6st (Task ${s.task})`;
+  }
+  if (unerwartet) {
+    const teile = [];
+    if (s.ende !== void 0) {
+      teile.push(`nach ${s.ende} s Laufzeit`);
+    }
+    if (s.schleife !== void 0) {
+      teile.push(`Hauptschleife zuletzt bei ${s.schleife} s`);
+    }
+    if (s.update !== void 0) {
+      teile.push(`w\xE4hrend eines Updates bei ${s.update} %`);
+    }
+    if (s.frei !== void 0) {
+      teile.push(`interner Speicher ${s.frei} KB frei${s.tief === void 0 ? "" : `, mindestens ${s.tief} KB`}`);
+    }
+    text = [text, ...teile].join(", ");
+  }
+  return { text, unerwartet };
+}
 function datenpunkteAus(w) {
   var _a;
   const d = {};
@@ -316,6 +366,7 @@ function datenpunkteAus(w) {
   setze("messwerte.anwesend", w.anwesend);
   setze("messwerte.raumhelligkeit", w.raumhell);
   setze("messwerte.geraeusch", w.geraeusch);
+  setze("info.neustart", w.neustart && neustartText(w.neustart).text);
   setze("anzeige.an", w.an);
   setze("anzeige.helligkeit", w.helligkeit);
   setze("anzeige.seite", w.seite);
@@ -334,6 +385,7 @@ function datenpunkteAus(w) {
   befehlAus,
   datenpunkteAus,
   durchsageAus,
-  meldungAus
+  meldungAus,
+  neustartText
 });
 //# sourceMappingURL=steuerung.js.map

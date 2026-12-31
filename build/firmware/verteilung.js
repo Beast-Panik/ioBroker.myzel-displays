@@ -24,6 +24,7 @@ __export(verteilung_exports, {
 module.exports = __toCommonJS(verteilung_exports);
 var import_abbild = require("./abbild");
 const TEIL_MAX = 16 * 1024;
+const STILLSTAND_MS = 6e4;
 class Firmwareverteilung {
   constructor(o) {
     this.o = o;
@@ -42,7 +43,10 @@ class Firmwareverteilung {
   biete(id, daten) {
     const abbild = (0, import_abbild.leseAbbild)(daten);
     const jetzt = Date.now();
-    this.lieferungen.set(id, { daten, abbild, seit: jetzt, zuletzt: jetzt });
+    this.abbrechen(id);
+    const l = { daten, abbild, seit: jetzt, zuletzt: jetzt, ganz: false };
+    this.lieferungen.set(id, l);
+    this.ueberwache(id, l);
     this.staende.set(id, { stand: "laedt", prozent: 0 });
     this.o.fortschritt(id, `angeboten: ${abbild.version}`, 0);
     return { version: abbild.version, groesse: abbild.groesse, sha256: abbild.sha256 };
@@ -56,12 +60,15 @@ class Firmwareverteilung {
         return;
       }
       l.zuletzt = Date.now();
+      l.ziel = ziel;
       const laenge = Math.min(n.laenge, TEIL_MAX, Math.floor((ziel.max - 256) * 3 / 4));
       const teil = l.daten.subarray(n.ab, n.ab + laenge);
       ziel.sende({ t: "teil", ab: n.ab, daten: teil.toString("base64url") });
+      l.ganz = n.ab + teil.length >= l.daten.length;
+      this.ueberwache(id, l);
       return;
     }
-    if (n.t === "update") {
+    if (n.t === "update" && (l || n.stand !== "laedt")) {
       const prozent = (_a = n.prozent) != null ? _a : n.stand === "fertig" ? 100 : 0;
       const text = n.stand === "laedt" ? "l\xE4dt" : n.stand === "fertig" ? "geschrieben, startet neu" : `Fehler: ${(_b = n.text) != null ? _b : ""}`;
       this.staende.set(id, { stand: n.stand, prozent, text: n.text });
@@ -71,12 +78,58 @@ class Firmwareverteilung {
           const s = Math.round((Date.now() - l.seit) / 1e3);
           this.o.log.info(`Display ${id}: Firmware ${l.abbild.version} ${text} (${s} s)`);
         }
-        this.lieferungen.delete(id);
+        this.abbrechen(id);
       }
     }
   }
+  // Verbindung beendet; zählt nur, wenn gerade über sie geladen wird
+  getrennt(id, ziel) {
+    const l = this.lieferungen.get(id);
+    if (l && l.ziel === ziel && !l.ganz) {
+      this.gescheitert(id, l, "Verbindung beim Laden abgerissen", "connection lost while loading");
+    }
+  }
+  // Display meldet sich (wieder): Ein begonnenes Update läuft nicht weiter, das Display fängt immer von vorn an
+  angemeldet(id, ziel) {
+    const l = this.lieferungen.get(id);
+    if (!l || l.ziel === ziel) {
+      return;
+    }
+    if (!l.ganz) {
+      this.gescheitert(id, l, "Display hat sich beim Laden neu verbunden", "display reconnected while loading");
+    } else if (ziel.geraet.firmware === l.abbild.version) {
+      this.nachricht(id, { t: "update", stand: "fertig" }, ziel);
+    } else {
+      const v = ziel.geraet.firmware;
+      this.gescheitert(id, l, `Display l\xE4uft weiter mit ${v}`, `display is still running ${v}`);
+    }
+  }
   abbrechen(id) {
+    var _a;
+    clearTimeout((_a = this.lieferungen.get(id)) == null ? void 0 : _a.uhr);
     this.lieferungen.delete(id);
+  }
+  beende() {
+    [...this.lieferungen.keys()].forEach((id) => this.abbrechen(id));
+  }
+  ueberwache(id, l) {
+    var _a;
+    clearTimeout(l.uhr);
+    if (!l.ganz) {
+      l.uhr = setTimeout(
+        () => this.gescheitert(id, l, "Display l\xE4dt nicht weiter", "display stopped loading"),
+        (_a = this.o.stillstandMs) != null ? _a : STILLSTAND_MS
+      );
+    }
+  }
+  gescheitert(id, l, de, en) {
+    var _a, _b;
+    const prozent = (_b = (_a = this.staende.get(id)) == null ? void 0 : _a.prozent) != null ? _b : 0;
+    this.abbrechen(id);
+    const text = `${de}, bitte erneut starten`;
+    this.staende.set(id, { stand: "fehler", prozent, text, en: `${en}, please start again` });
+    this.o.fortschritt(id, `Fehler: ${text}`, prozent);
+    this.o.log.warn(`Display ${id}: Firmware ${l.abbild.version} bei ${prozent} % abgebrochen: ${de}`);
   }
 }
 // Annotate the CommonJS export names for ESM import in node:

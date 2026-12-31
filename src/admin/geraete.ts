@@ -1114,7 +1114,10 @@ export class Verwaltung {
             while (Date.now() < ende) {
                 const s = firmware.stand(id);
                 if (s?.stand === 'fehler') {
-                    return { de: `Update abgebrochen: ${s.text ?? ''}`, en: `Update cancelled: ${s.text ?? ''}` };
+                    return {
+                        de: `Update abgebrochen: ${s.text ?? ''}`,
+                        en: `Update cancelled: ${s.en ?? s.text ?? ''}`,
+                    };
                 }
                 if (s?.stand === 'fertig') {
                     const verbunden = b.dienst.verbunden(id);

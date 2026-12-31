@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { ausFormular, formular } from '../admin/anzeigeformular';
 import { bleWerte, fundBeschreiben, macText } from '../displays/ble';
 import { adapterPruefer, displayPruefer } from '../displays/dienst';
-import { befehlAus, datenpunkteAus, meldungAus } from '../displays/steuerung';
+import { befehlAus, datenpunkteAus, meldungAus, neustartText } from '../displays/steuerung';
 import {
     type DisplayEinstellungen,
     einstellungenAus,
@@ -661,6 +661,26 @@ describe('Formate und Befehle', () => {
             'radio.sender': 1,
             'radio.titel': '',
         });
+    });
+
+    it('nennt den Grund des letzten Neustarts', () => {
+        expect(neustartText({ grund: 'strom' })).to.deep.equal({ text: 'Strom eingeschaltet', unerwartet: false });
+        expect(neustartText({ grund: 'software', zweck: 'Befehl', task: 'loopTask', ende: 9 })).to.deep.equal({
+            text: 'gewollt: Befehl',
+            unerwartet: false,
+        });
+        expect(neustartText({ grund: 'software', task: 'myzel-link', update: 100 }).unerwartet).to.equal(false);
+        expect(neustartText({ grund: 'software' }).unerwartet).to.equal(false);
+        const fremd = { grund: 'software', task: 'sdio', ende: 95, schleife: 64, frei: 92, tief: 80, update: 20 };
+        expect(datenpunkteAus({ neustart: fremd })).to.deep.equal({
+            'info.neustart':
+                'vom System ausgelöst (Task sdio), nach 95 s Laufzeit, Hauptschleife zuletzt bei 64 s, während eines Updates bei 20 %, interner Speicher 92 KB frei, mindestens 80 KB',
+        });
+        expect(neustartText({ grund: 'watchdog', schleife: 64 })).to.deep.equal({
+            text: 'hing, vom Watchdog neu gestartet, Hauptschleife zuletzt bei 64 s',
+            unerwartet: true,
+        });
+        expect(neustartText({ grund: 'neu' }).text).to.equal('Grund neu');
     });
 });
 

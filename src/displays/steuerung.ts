@@ -1,4 +1,4 @@
-import type { Befehl, DisplayMesswerte } from '../inhalte/typen';
+import type { Befehl, DisplayMesswerte, Neustart } from '../inhalte/typen';
 
 // Datenpunkte je Display zum Steuern (anzeige.*, radio.*) und für seine eigenen Werte (messwerte.*), KONZEPT-DISPLAYS.md 7.1.
 // Befehle bekommen ack=true erst, wenn das Display sie umgesetzt hat.
@@ -186,6 +186,13 @@ export const MESSWERTE: Record<string, Common> = {
         read: true,
         write: false,
     },
+    'info.neustart': {
+        name: n('Letzter Neustart', 'Last restart'),
+        type: 'string',
+        role: 'text',
+        read: true,
+        write: false,
+    },
     'ereignisse.letztes': {
         name: n('Letzte Eingabe (JSON)', 'Last input (JSON)'),
         type: 'string',
@@ -284,6 +291,53 @@ export function meldungAus(val: ioBroker.StateValue): Befehl['meldung'] {
     return { titel: 'Meldung', text: s.slice(0, 500) };
 }
 
+const NEUSTARTGRUND: Record<string, string> = {
+    strom: 'Strom eingeschaltet',
+    usb: 'über USB neu gestartet',
+    absturz: 'Absturz',
+    watchdog: 'hing, vom Watchdog neu gestartet',
+    watchdogInterrupt: 'hing, vom Interrupt-Watchdog neu gestartet',
+    watchdogHardware: 'hing, vom Hardware-Watchdog neu gestartet',
+    unterspannung: 'Unterspannung',
+    spannungseinbruch: 'Spannungseinbruch',
+    blockiert: 'Prozessor blockiert',
+};
+
+// myzel-link startet nur nach einem geschriebenen Update selbst neu
+const UPDATE_TASK = 'myzel-link';
+
+// Text für info.neustart; unerwartet: gehört ins Protokoll
+export function neustartText(s: Neustart): { text: string; unerwartet: boolean } {
+    let text = NEUSTARTGRUND[s.grund] ?? `Grund ${s.grund}`;
+    let unerwartet = !['strom', 'usb'].includes(s.grund);
+    if (s.grund === 'software' && !s.zweck && !s.task) {
+        // Die Firmware davor kannte den Merker noch nicht, etwa beim ersten Start nach dem Update auf 0.14.2
+        return { text: 'durch Software, nähere Angaben fehlen', unerwartet: false };
+    }
+    if (s.grund === 'software') {
+        const zweck = s.zweck || (s.task === UPDATE_TASK ? 'Firmware-Update' : '');
+        unerwartet = !zweck;
+        text = zweck ? `gewollt: ${zweck}` : `vom System ausgelöst (Task ${s.task})`;
+    }
+    if (unerwartet) {
+        const teile: string[] = [];
+        if (s.ende !== undefined) {
+            teile.push(`nach ${s.ende} s Laufzeit`);
+        }
+        if (s.schleife !== undefined) {
+            teile.push(`Hauptschleife zuletzt bei ${s.schleife} s`);
+        }
+        if (s.update !== undefined) {
+            teile.push(`während eines Updates bei ${s.update} %`);
+        }
+        if (s.frei !== undefined) {
+            teile.push(`interner Speicher ${s.frei} KB frei${s.tief === undefined ? '' : `, mindestens ${s.tief} KB`}`);
+        }
+        text = [text, ...teile].join(', ');
+    }
+    return { text, unerwartet };
+}
+
 // Messwerte des Displays auf Datenpunkte; was es nicht nennt, bleibt
 export function datenpunkteAus(w: DisplayMesswerte): Record<string, ioBroker.StateValue> {
     const d: Record<string, ioBroker.StateValue> = {};
@@ -306,6 +360,7 @@ export function datenpunkteAus(w: DisplayMesswerte): Record<string, ioBroker.Sta
     setze('messwerte.anwesend', w.anwesend);
     setze('messwerte.raumhelligkeit', w.raumhell);
     setze('messwerte.geraeusch', w.geraeusch);
+    setze('info.neustart', w.neustart && neustartText(w.neustart).text);
     setze('anzeige.an', w.an);
     setze('anzeige.helligkeit', w.helligkeit);
     setze('anzeige.seite', w.seite);

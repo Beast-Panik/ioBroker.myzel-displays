@@ -371,7 +371,25 @@ export interface Setze {
     stopp?: true;
 }
 
+// Warum das Display zuletzt gestartet ist, einmal je Start; ab Tab5 0.14.2
+export interface Neustart {
+    grund: string;
+    // gewollter Neustart
+    zweck?: string;
+    // Task, der den Neustart ausgelöst hat, und die Laufzeit dabei
+    task?: string;
+    ende?: number;
+    // Laufzeit, als die Hauptschleife zuletzt lief
+    schleife?: number;
+    // freier interner Speicher kurz davor und der kleinste seit dem Start, KB
+    frei?: number;
+    tief?: number;
+    // Prozent, wenn gerade ein Update lief
+    update?: number;
+}
+
 export interface DisplayMesswerte {
+    neustart?: Neustart;
     rssi?: number;
     akku?: number | null;
     laden?: boolean;

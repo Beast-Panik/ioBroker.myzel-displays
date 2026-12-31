@@ -302,6 +302,47 @@
                             "minimum": 0,
                             "maximum": 140
                         },
+                        "neustart": {
+                            "description": "Warum das Display zuletzt gestartet ist, einmal je Start (ab Tab5 0.14.2); Zeiten in Sekunden Laufzeit, Speicher in KB",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["grund"],
+                            "properties": {
+                                "grund": {
+                                    "type": "string",
+                                    "maxLength": 32
+                                },
+                                "zweck": {
+                                    "type": "string",
+                                    "maxLength": 32
+                                },
+                                "task": {
+                                    "type": "string",
+                                    "maxLength": 32
+                                },
+                                "schleife": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                },
+                                "ende": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                },
+                                "frei": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                },
+                                "tief": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                },
+                                "update": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 100
+                                }
+                            }
+                        },
                         "an": {
                             "type": "boolean"
                         },

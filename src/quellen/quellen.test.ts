@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { adapterPruefer } from '../displays/dienst';
 import { leseAbbild, vergleicheVersion } from '../firmware/abbild';
+import type { Ziel } from '../inhalte/verteiler';
 import { Firmwareverteilung } from '../firmware/verteilung';
 import type { Abrufer } from './abruf';
 import { holeKatalog, holeTafel, mittelAus } from './livehub';
@@ -221,5 +222,71 @@ describe('Firmware-Abbild', () => {
         v.nachricht('tab5-e30d86', { t: 'update', stand: 'fertig' }, ziel);
         expect(stand).to.deep.equal(['angeboten: 0.8.0 0', 'geschrieben, startet neu 100']);
         expect(v.laeuft('tab5-e30d86')).to.equal(false);
+    });
+
+    it('meldet abgebrochene Updates', async () => {
+        const daten = abbild('tab5', '0.8.0', Buffer.alloc(40_000, 7));
+        const id = 'tab5-e30d86';
+        const starte = (): { v: Firmwareverteilung; stand: string[] } => {
+            const stand: string[] = [];
+            const v = new Firmwareverteilung({
+                log: { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined },
+                fortschritt: (_id, s, p) => stand.push(`${s} ${p}`),
+                stillstandMs: 30,
+            });
+            v.biete(id, daten);
+            return { v, stand };
+        };
+        const neuesZiel = (firmware = '0.7.0'): Ziel => ({
+            max: 65536,
+            geraet: { modell: 'tab5', firmware, breite: 720, hoehe: 1280 },
+            sende: () => undefined,
+        });
+        const lade = (v: Firmwareverteilung, ziel: Ziel, bis = daten.length): void => {
+            for (let ab = 0; ab < bis; ab += 16384) {
+                v.nachricht(id, { t: 'hole', ab, laenge: 16384 }, ziel);
+            }
+        };
+
+        // mitten im Laden getrennt; ein Nachzügler ändert daran nichts, ein neuer Versuch schon
+        let { v, stand } = starte();
+        const alt = neuesZiel();
+        lade(v, alt, 16384);
+        v.nachricht(id, { t: 'update', stand: 'laedt', prozent: 40 }, alt);
+        v.getrennt(id, neuesZiel());
+        expect(v.stand(id)?.stand).to.equal('laedt');
+        v.getrennt(id, alt);
+        v.nachricht(id, { t: 'update', stand: 'laedt', prozent: 45 }, alt);
+        expect(stand.at(-1)).to.equal('Fehler: Verbindung beim Laden abgerissen, bitte erneut starten 40');
+        v.biete(id, daten);
+        // die alte Verbindung endet erst jetzt endgültig und stört den neuen Versuch nicht
+        v.getrennt(id, alt);
+        expect(v.stand(id)?.stand).to.equal('laedt');
+
+        // neue Verbindung, bevor die alte als beendet gilt (Display neu gestartet)
+        lade(v, alt, 16384);
+        v.angemeldet(id, neuesZiel());
+        expect(v.stand(id)).to.include({ stand: 'fehler' });
+        v.beende();
+
+        // alles geladen: Trennung beim Schreiben ist kein Abbruch, es zählt die Version danach
+        ({ v, stand } = starte());
+        lade(v, alt);
+        v.getrennt(id, alt);
+        await new Promise(r => setTimeout(r, 60));
+        expect(v.stand(id)?.stand).to.equal('laedt');
+        v.angemeldet(id, neuesZiel('0.8.0'));
+        expect(v.stand(id)?.stand).to.equal('fertig');
+        ({ v, stand } = starte());
+        lade(v, alt);
+        v.angemeldet(id, neuesZiel('0.7.0'));
+        expect(stand.at(-1)).to.contain('Display läuft weiter mit 0.7.0');
+
+        // verbunden, aber es kommt nichts mehr
+        ({ v, stand } = starte());
+        lade(v, alt, 16384);
+        await new Promise(r => setTimeout(r, 60));
+        expect(stand.at(-1)).to.contain('Display lädt nicht weiter');
+        expect(v.laeuft(id)).to.equal(false);
     });
 });

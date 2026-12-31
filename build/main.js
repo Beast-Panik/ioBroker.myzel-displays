@@ -60,6 +60,7 @@ class MyzelDisplays extends utils.Adapter {
   server;
   betrieb;
   verteiler;
+  firmware;
   durchreiche;
   sperre;
   quellen;
@@ -154,7 +155,7 @@ class MyzelDisplays extends utils.Adapter {
     }
   }
   async onReady() {
-    var _a, _b;
+    var _a, _b, _c;
     new import_geraete.Geraete(this, new import_geraete.Verwaltung({ namespace: this.namespace, log: this.log, betrieb: () => this.betrieb }));
     await this.setStateAsync("info.connection", false, true);
     const fehler = (0, import_einstellungen.pruefeEinstellungen)(this.config);
@@ -173,14 +174,18 @@ class MyzelDisplays extends utils.Adapter {
     for (const id of await ablage.alle()) {
       await ablage.steuerungAnlegen(id);
       await ablage.schreibe(id, { online: false });
+      const stand = (_a = await this.getStateAsync(`displays.${id}.update.stand`)) == null ? void 0 : _a.val;
+      if (typeof stand === "string" && /^(lädt|angeboten)/.test(stand)) {
+        await ablage.schreibeWerte(id, { "update.stand": "Fehler: Update unterbrochen, bitte erneut starten" });
+      }
     }
     await ablage.sperreAnlegen();
-    const firmware = new import_verteilung.Firmwareverteilung({
+    const firmware = this.firmware = new import_verteilung.Firmwareverteilung({
       log: this.log,
       fortschritt: (id, stand, prozent) => void ablage.schreibeWerte(id, { "update.stand": stand, "update.fortschritt": prozent })
     });
     const quellen = new import_quellen.Quellen({
-      abruf: (0, import_abruf.httpAbruf)(`ioBroker.myzel-displays/${(_a = this.version) != null ? _a : ""}`),
+      abruf: (0, import_abruf.httpAbruf)(`ioBroker.myzel-displays/${(_b = this.version) != null ? _b : ""}`),
       log: this.log,
       zeitzone: import_server.ortszeit,
       einstellungen: {
@@ -218,7 +223,7 @@ class MyzelDisplays extends utils.Adapter {
     });
     this.ble = ble;
     try {
-      const r = await ble.tabelleUebernehmen((_b = this.config.bleNamen) != null ? _b : []);
+      const r = await ble.tabelleUebernehmen((_c = this.config.bleNamen) != null ? _c : []);
       if (r.gesetzt > 0) {
         this.log.info(`Bluetooth: ${r.gesetzt} Namen aus den Einstellungen \xFCbernommen`);
       }
@@ -241,6 +246,10 @@ class MyzelDisplays extends utils.Adapter {
       entschluessele: (text) => this.decrypt(text),
       messwerte: (id, werte) => {
         void ablage.schreibeWerte(id, (0, import_steuerung.datenpunkteAus)(werte));
+        const neustart = werte.neustart && (0, import_steuerung.neustartText)(werte.neustart);
+        if (neustart == null ? void 0 : neustart.unerwartet) {
+          this.log.warn(`Display ${id}: unerwarteter Neustart: ${neustart.text}`);
+        }
         if (werte.hellAmDisplay !== void 0 || werte.akkuHellAmDisplay !== void 0) {
           void this.helligkeitAmDisplay(ablage, id, {
             helligkeit: werte.hellAmDisplay,
@@ -304,9 +313,15 @@ class MyzelDisplays extends utils.Adapter {
       zustand: (laeuft) => void this.setStateAsync("info.connection", laeuft, true),
       ankuendigen: true,
       beobachter: {
-        angemeldet: (id, ziel) => void verteiler.angemeldet(id, ziel).then(() => sperre.angemeldet(id)).then(() => quellen.tafelnJetzt()).catch((e) => this.log.warn(`Display ${id}: Aufbau nicht gesendet: ${e.message}`)),
+        angemeldet: (id, ziel) => {
+          firmware.angemeldet(id, ziel);
+          void verteiler.angemeldet(id, ziel).then(() => sperre.angemeldet(id)).then(() => quellen.tafelnJetzt()).catch((e) => this.log.warn(`Display ${id}: Aufbau nicht gesendet: ${e.message}`));
+        },
         nachricht: (id, n) => verteiler.nachricht(id, n),
-        getrennt: (id, ziel) => verteiler.getrennt(id, ziel)
+        getrennt: (id, ziel) => {
+          firmware.getrennt(id, ziel);
+          verteiler.getrennt(id, ziel);
+        }
       }
     });
     if (this.beendet) {
@@ -726,15 +741,16 @@ class MyzelDisplays extends utils.Adapter {
     return gespeichert;
   }
   onUnload(callback) {
-    var _a, _b, _c, _d, _e, _f;
+    var _a, _b, _c, _d, _e, _f, _g;
     try {
       this.beendet = true;
       (_a = this.quellen) == null ? void 0 : _a.beende();
       (_b = this.durchreiche) == null ? void 0 : _b.beende();
       (_c = this.sperre) == null ? void 0 : _c.beende();
       (_d = this.verteiler) == null ? void 0 : _d.beende();
+      (_e = this.firmware) == null ? void 0 : _e.beende();
       void this.setState("info.connection", false, true);
-      ((_f = (_e = this.server) == null ? void 0 : _e.beende()) != null ? _f : Promise.resolve()).catch((fehler) => this.log.error(`Fehler beim Beenden: ${fehler.message}`)).finally(callback);
+      ((_g = (_f = this.server) == null ? void 0 : _f.beende()) != null ? _g : Promise.resolve()).catch((fehler) => this.log.error(`Fehler beim Beenden: ${fehler.message}`)).finally(callback);
     } catch (error) {
       this.log.error(`Fehler beim Beenden: ${error.message}`);
       callback();

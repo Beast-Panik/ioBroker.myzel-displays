@@ -10,7 +10,7 @@ import { type Identitaet, erzeugeIdentitaet, fingerabdruck, pruefeIdentitaet } f
 import { IoBrokerAblage, displayIdAus } from './displays/ablage';
 import { BleAblage, type BleNamenzeile, TYPNAME, macAus, macText } from './displays/ble';
 import { type Server, ortszeit, starteServer } from './displays/server';
-import { befehlAus, datenpunkteAus } from './displays/steuerung';
+import { befehlAus, datenpunkteAus, neustartText } from './displays/steuerung';
 import { pruefeEinstellungen } from './einstellungen';
 import { type Mitgeliefert, mitgelieferteAbbilder } from './firmware/mitgeliefert';
 import { Firmwareverteilung } from './firmware/verteilung';
@@ -50,6 +50,7 @@ class MyzelDisplays extends utils.Adapter {
     private server?: Server;
     private betrieb?: Betrieb;
     private verteiler?: Verteiler;
+    private firmware?: Firmwareverteilung;
     private durchreiche?: Durchreiche;
     private sperre?: Sperre;
     private quellen?: Quellen;
@@ -177,13 +178,18 @@ class MyzelDisplays extends utils.Adapter {
         for (const id of await ablage.alle()) {
             await ablage.steuerungAnlegen(id);
             await ablage.schreibe(id, { online: false });
+            // Ein Update übersteht den Neustart des Adapters nicht; sein Stand bliebe sonst für immer auf „lädt“
+            const stand = (await this.getStateAsync(`displays.${id}.update.stand`))?.val;
+            if (typeof stand === 'string' && /^(lädt|angeboten)/.test(stand)) {
+                await ablage.schreibeWerte(id, { 'update.stand': 'Fehler: Update unterbrochen, bitte erneut starten' });
+            }
         }
         await ablage.sperreAnlegen();
-        const firmware = new Firmwareverteilung({
+        const firmware = (this.firmware = new Firmwareverteilung({
             log: this.log,
             fortschritt: (id, stand, prozent) =>
                 void ablage.schreibeWerte(id, { 'update.stand': stand, 'update.fortschritt': prozent }),
-        });
+        }));
         const quellen = new Quellen({
             abruf: httpAbruf(`ioBroker.myzel-displays/${this.version ?? ''}`),
             log: this.log,
@@ -238,6 +244,10 @@ class MyzelDisplays extends utils.Adapter {
             entschluessele: text => this.decrypt(text),
             messwerte: (id, werte) => {
                 void ablage.schreibeWerte(id, datenpunkteAus(werte));
+                const neustart = werte.neustart && neustartText(werte.neustart);
+                if (neustart?.unerwartet) {
+                    this.log.warn(`Display ${id}: unerwarteter Neustart: ${neustart.text}`);
+                }
                 if (werte.hellAmDisplay !== undefined || werte.akkuHellAmDisplay !== undefined) {
                     void this.helligkeitAmDisplay(ablage, id, {
                         helligkeit: werte.hellAmDisplay,
@@ -294,14 +304,19 @@ class MyzelDisplays extends utils.Adapter {
             zustand: laeuft => void this.setStateAsync('info.connection', laeuft, true),
             ankuendigen: true,
             beobachter: {
-                angemeldet: (id, ziel) =>
+                angemeldet: (id, ziel) => {
+                    firmware.angemeldet(id, ziel);
                     void verteiler
                         .angemeldet(id, ziel)
                         .then(() => sperre.angemeldet(id))
                         .then(() => quellen.tafelnJetzt())
-                        .catch((e: Error) => this.log.warn(`Display ${id}: Aufbau nicht gesendet: ${e.message}`)),
+                        .catch((e: Error) => this.log.warn(`Display ${id}: Aufbau nicht gesendet: ${e.message}`));
+                },
                 nachricht: (id, n) => verteiler.nachricht(id, n as unknown as VomDisplay),
-                getrennt: (id, ziel) => verteiler.getrennt(id, ziel),
+                getrennt: (id, ziel) => {
+                    firmware.getrennt(id, ziel);
+                    verteiler.getrennt(id, ziel);
+                },
             },
         });
         if (this.beendet) {
@@ -777,6 +792,7 @@ class MyzelDisplays extends utils.Adapter {
             this.durchreiche?.beende();
             this.sperre?.beende();
             this.verteiler?.beende();
+            this.firmware?.beende();
             void this.setState('info.connection', false, true);
             (this.server?.beende() ?? Promise.resolve())
                 .catch((fehler: Error) => this.log.error(`Fehler beim Beenden: ${fehler.message}`))
