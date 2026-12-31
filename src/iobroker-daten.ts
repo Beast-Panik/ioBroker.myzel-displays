@@ -1,5 +1,6 @@
 import type { Datenpunktinfo } from './inhalte/format';
 import type { Raummitglied } from './inhalte/grundriss';
+import { type Gruppen, gruppenLesen, oberflaeche } from './zigbee-gruppen';
 import type { Datenquelle, Zustand } from './inhalte/verteiler';
 
 // Fremde Datenpunkte für die Inhalte der Displays
@@ -123,4 +124,25 @@ export async function raeumeLesen(adapter: ioBroker.Adapter): Promise<{ name: st
         raeume.push({ name: nameAus(e.common.name) || id.slice('enum.rooms.'.length), geraete });
     }
     return raeume;
+}
+
+/**
+ * Gruppen der genannten zigbee2mqtt-Instanzen; undefined je Instanz, wenn sie nicht lesbar sind.
+ *
+ * @param adapter Adapter
+ * @param instanzen etwa zigbee2mqtt.0
+ */
+export async function zigbeeGruppen(
+    adapter: ioBroker.Adapter,
+    instanzen: string[],
+): Promise<Map<string, Gruppen | undefined>> {
+    return new Map(
+        await Promise.all(
+            instanzen.map(async (i): Promise<[string, Gruppen | undefined]> => {
+                const o = await adapter.getForeignObjectAsync(`system.adapter.${i}`);
+                const adresse = oberflaeche(o?.native ?? {});
+                return [i, adresse ? await gruppenLesen(adresse, i) : undefined];
+            }),
+        ),
+    );
 }

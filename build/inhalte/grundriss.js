@@ -26,6 +26,7 @@ __export(grundriss_exports, {
   geraetErkennen: () => geraetErkennen,
   geraetId: () => geraetId,
   grundrissInhalt: () => grundrissInhalt,
+  gruppenInstanzen: () => gruppenInstanzen,
   planAus: () => planAus,
   raumId: () => raumId,
   raumPassend: () => raumPassend,
@@ -245,9 +246,44 @@ function raumPassend(raum, namen) {
   });
 }
 const REIHENFOLGE = { messwerte: 0, thermostat: 1, licht: 2, rollladen: 3, schalter: 4 };
-function vorschlag(plan, raeume, vorhanden) {
+const ZIGBEE = /^(zigbee2mqtt\.\d+)\.(group_\d+)?/;
+function gruppenInstanzen(raeume) {
+  const r = /* @__PURE__ */ new Set();
+  for (const g of raeume.flatMap((x) => x.geraete)) {
+    const m = ZIGBEE.exec(g.id);
+    if (m == null ? void 0 : m[2]) {
+      r.add(m[1]);
+    }
+  }
+  return [...r];
+}
+function vorschlag(plan, raeume, vorhanden, gruppen = /* @__PURE__ */ new Map()) {
+  var _a, _b;
   const zeilen = [...vorhanden];
   const ohneRaum = [];
+  let inGruppen = 0;
+  let unklar = 0;
+  const gezeigt = /* @__PURE__ */ new Set();
+  for (const r of plan.raeume) {
+    const name = raumPassend(
+      r,
+      raeume.map((x) => x.name)
+    );
+    for (const g of (_b = (_a = raeume.find((x) => x.name === name)) == null ? void 0 : _a.geraete) != null ? _b : []) {
+      gezeigt.add(g.id);
+    }
+  }
+  for (const z of vorhanden) {
+    gezeigt.add(z.dp.slice(0, z.dp.lastIndexOf(".")));
+  }
+  const mitglieder = /* @__PURE__ */ new Set();
+  for (const g of gruppen.values()) {
+    for (const [id, m] of g != null ? g : []) {
+      if (gezeigt.has(id)) {
+        m.forEach((x) => mitglieder.add(x));
+      }
+    }
+  }
   let neu = 0;
   for (const r of plan.raeume) {
     const name = raumPassend(
@@ -259,7 +295,23 @@ function vorschlag(plan, raeume, vorhanden) {
       ohneRaum.push(r.name);
       continue;
     }
-    const gefunden = quelle.geraete.map(geraetErkennen).filter(da).sort((a, b) => REIHENFOLGE[a.art] - REIHENFOLGE[b.art]);
+    const gefunden = quelle.geraete.map((m) => {
+      const g = geraetErkennen(m);
+      const z = ZIGBEE.exec(m.id);
+      const steht = zeilen.some((x) => (g == null ? void 0 : g.dp) && x.dp === g.dp);
+      if (!g || !z || z[2] || steht) {
+        return g;
+      }
+      if (mitglieder.has(m.id)) {
+        inGruppen++;
+        return void 0;
+      }
+      if (g.art === "licht" && gruppen.has(z[1]) && !gruppen.get(z[1])) {
+        unklar++;
+        return void 0;
+      }
+      return g;
+    }).filter(da).sort((a, b) => REIHENFOLGE[a.art] - REIHENFOLGE[b.art]);
     for (const g of gefunden) {
       const imRaum = zeilen.filter((z) => z.raum === r.id);
       if (imRaum.length >= GERAETE_JE_RAUM) {
@@ -271,7 +323,7 @@ function vorschlag(plan, raeume, vorhanden) {
       }
     }
   }
-  return { zeilen, neu, ohneRaum };
+  return { zeilen, neu, ohneRaum, inGruppen, unklar };
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
@@ -283,6 +335,7 @@ function vorschlag(plan, raeume, vorhanden) {
   geraetErkennen,
   geraetId,
   grundrissInhalt,
+  gruppenInstanzen,
   planAus,
   raumId,
   raumPassend,

@@ -315,20 +315,65 @@ export function raumPassend(raum: { id: string; name: string }, namen: string[])
 
 const REIHENFOLGE: Record<RaumArt, number> = { messwerte: 0, thermostat: 1, licht: 2, rollladen: 3, schalter: 4 };
 
+const ZIGBEE = /^(zigbee2mqtt\.\d+)\.(group_\d+)?/;
+
 /**
- * Ergänzt die Zeilen um Geräte aus den Räumen von ioBroker; vorhandene Zeilen bleiben unverändert.
+ * Instanzen von zigbee2mqtt, von denen eine Gruppe in einem Raum steht: Nur dort sind die Mitglieder wichtig.
+ *
+ * @param raeume Räume in ioBroker mit ihren Geräten
+ */
+export function gruppenInstanzen(raeume: { geraete: Raummitglied[] }[]): string[] {
+    const r = new Set<string>();
+    for (const g of raeume.flatMap(x => x.geraete)) {
+        const m = ZIGBEE.exec(g.id);
+        if (m?.[2]) {
+            r.add(m[1]);
+        }
+    }
+    return [...r];
+}
+
+/**
+ * Ergänzt die Zeilen um Geräte aus den Räumen von ioBroker; vorhandene Zeilen bleiben unverändert. Was in einer Gruppe
+ * steckt, die selbst auf einer Raumkarte steht, kommt nicht noch einzeln dazu.
  *
  * @param plan Plan mit den Räumen
  * @param raeume Räume in ioBroker mit ihren Geräten
  * @param vorhanden Zeilen aus dem Formular
+ * @param gruppen Mitglieder der Zigbee-Gruppen je Instanz; undefined: nicht lesbar, dann bleiben deren einzelne Lichter weg
  */
 export function vorschlag(
     plan: Plan,
     raeume: { name: string; geraete: Raummitglied[] }[],
     vorhanden: Geraetezeile[],
-): { zeilen: Geraetezeile[]; neu: number; ohneRaum: string[] } {
+    gruppen: Map<string, Map<string, string[]> | undefined> = new Map(),
+): { zeilen: Geraetezeile[]; neu: number; ohneRaum: string[]; inGruppen: number; unklar: number } {
     const zeilen = [...vorhanden];
     const ohneRaum: string[] = [];
+    let inGruppen = 0;
+    let unklar = 0;
+    // Gruppen, die auf einer Karte stehen oder gleich dazukommen
+    const gezeigt = new Set<string>();
+    for (const r of plan.raeume) {
+        const name = raumPassend(
+            r,
+            raeume.map(x => x.name),
+        );
+        for (const g of raeume.find(x => x.name === name)?.geraete ?? []) {
+            gezeigt.add(g.id);
+        }
+    }
+    for (const z of vorhanden) {
+        gezeigt.add(z.dp.slice(0, z.dp.lastIndexOf('.')));
+    }
+    const mitglieder = new Set<string>();
+    for (const g of gruppen.values()) {
+        for (const [id, m] of g ?? []) {
+            if (gezeigt.has(id)) {
+                m.forEach(x => mitglieder.add(x));
+            }
+        }
+    }
     let neu = 0;
     for (const r of plan.raeume) {
         const name = raumPassend(
@@ -341,7 +386,23 @@ export function vorschlag(
             continue;
         }
         const gefunden = quelle.geraete
-            .map(geraetErkennen)
+            .map(m => {
+                const g = geraetErkennen(m);
+                const z = ZIGBEE.exec(m.id);
+                const steht = zeilen.some(x => g?.dp && x.dp === g.dp);
+                if (!g || !z || z[2] || steht) {
+                    return g;
+                }
+                if (mitglieder.has(m.id)) {
+                    inGruppen++;
+                    return undefined;
+                }
+                if (g.art === 'licht' && gruppen.has(z[1]) && !gruppen.get(z[1])) {
+                    unklar++;
+                    return undefined;
+                }
+                return g;
+            })
             .filter(da)
             .sort((a, b) => REIHENFOLGE[a.art] - REIHENFOLGE[b.art]);
         for (const g of gefunden) {
@@ -355,5 +416,5 @@ export function vorschlag(
             }
         }
     }
-    return { zeilen, neu, ohneRaum };
+    return { zeilen, neu, ohneRaum, inGruppen, unklar };
 }

@@ -8,6 +8,7 @@ import {
     type Raummitglied,
     gedreht,
     geraetErkennen,
+    gruppenInstanzen,
     planAus,
     raumPassend,
     raumgeraeteAus,
@@ -137,6 +138,37 @@ describe('Grundriss', () => {
         const eigene = eins.zeilen.map((x): Geraetezeile => ({ ...x, titel: 'meins' }));
         const zwei = vorschlag(plan, raeume, eigene);
         expect([zwei.neu, zwei.zeilen]).to.deep.equal([0, eigene]);
+    });
+
+    it('nimmt Gruppen statt ihrer Mitglieder', () => {
+        const kopie = (id: string): Raummitglied => ({
+            id,
+            name: id,
+            zustaende: LAMPE.zustaende.map(x => ({ ...x, id: x.id.replace(LAMPE.id, id) })),
+        });
+        const [gruppe, a, b, c] = ['group_3', '0xa', '0xb', '0xc'].map(x => kopie(`zigbee2mqtt.0.${x}`));
+        // die Lampe a steht in einem anderen Raum als ihre Gruppe
+        const raeume = [
+            { name: 'Wohnzimmer', geraete: [gruppe, b, c] },
+            { name: 'Bad', geraete: [a, FUEHLER] },
+        ];
+        expect(gruppenInstanzen(raeume)).to.deep.equal(['zigbee2mqtt.0']);
+        expect(gruppenInstanzen([{ geraete: [a] }])).to.deep.equal([]);
+        const mitglieder = new Map([['zigbee2mqtt.0.group_3', [a.id, b.id]]]);
+        const dps = (r: { zeilen: Geraetezeile[] }): string[] => r.zeilen.map(x => x.dp);
+        const r = vorschlag(plan, raeume, [], new Map([['zigbee2mqtt.0', mitglieder]]));
+        expect(dps(r)).to.deep.equal([gruppe, c, FUEHLER].map(x => x.zustaende[x === FUEHLER ? 0 : 1].id));
+        expect([r.inGruppen, r.unklar]).to.deep.equal([2, 0]);
+        // Gruppe steht in keinem Raum: die Lampen bleiben einzeln
+        const einzeln = vorschlag(plan, [{ name: 'Bad', geraete: [a] }], [], new Map([['zigbee2mqtt.0', mitglieder]]));
+        expect(einzeln.neu).to.equal(1);
+        // Gruppen nicht lesbar: lieber weglassen als doppelt, Fühler kommen trotzdem
+        const ohne = vorschlag(plan, raeume, [], new Map([['zigbee2mqtt.0', undefined]]));
+        expect(dps(ohne)).to.deep.equal([gruppe.zustaende[1].id, FUEHLER.zustaende[0].id]);
+        expect(ohne.unklar).to.equal(3);
+        // von Hand eingetragene Lampen bleiben
+        const hand = vorschlag(plan, raeume, r.zeilen, new Map([['zigbee2mqtt.0', mitglieder]]));
+        expect([hand.neu, hand.zeilen]).to.deep.equal([0, r.zeilen]);
     });
 
     it('begrenzt die Geräte je Raum', () => {

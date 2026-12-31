@@ -109,10 +109,12 @@ class MyzelDisplays extends utils.Adapter {
         return;
       }
       const vorhanden = Array.isArray(m.geraete) ? m.geraete : [];
-      const r = (0, import_grundriss.vorschlag)(plan, await (0, import_iobroker_daten.raeumeLesen)(this), vorhanden);
+      const raeume = await (0, import_iobroker_daten.raeumeLesen)(this);
+      const gruppen = await (0, import_iobroker_daten.zigbeeGruppen)(this, (0, import_grundriss.gruppenInstanzen)(raeume));
+      const r = (0, import_grundriss.vorschlag)(plan, raeume, vorhanden, gruppen);
       antwort({
         native: { grundrissGeraete: r.zeilen },
-        result: `${plan.raeume.length} R\xE4ume im Plan, ${r.neu} Ger\xE4te erg\xE4nzt${r.ohneRaum.length > 0 ? `; kein Raum in ioBroker f\xFCr: ${r.ohneRaum.join(", ")}` : ""}. Einstellungen speichern nicht vergessen`
+        result: `${plan.raeume.length} R\xE4ume im Plan, ${r.neu} Ger\xE4te erg\xE4nzt${r.inGruppen > 0 ? `; ${r.inGruppen} stecken in Gruppen und wurden nicht einzeln aufgenommen` : ""}${r.unklar > 0 ? `; Zigbee2MQTT nennt seine Gruppen gerade nicht, deshalb ${r.unklar} einzelne Lichter ausgelassen` : ""}${r.ohneRaum.length > 0 ? `; kein Raum in ioBroker f\xFCr: ${r.ohneRaum.join(", ")}` : ""}. Einstellungen speichern nicht vergessen`
       });
     } catch (e) {
       antwort({ error: e.message });

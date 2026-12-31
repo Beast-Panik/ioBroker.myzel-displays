@@ -19,8 +19,8 @@ import { einstellungenAus, mitHelligkeit } from './inhalte/einstellungen';
 import { Sperre } from './inhalte/sperre';
 import type { BleProbeAuftrag, Sender, VomDisplay } from './inhalte/typen';
 import { type Quellstand, Verteiler } from './inhalte/verteiler';
-import { type Geraetezeile, planAus, raumgeraeteAus, vorschlag } from './inhalte/grundriss';
-import { IoBrokerDaten, raeumeLesen } from './iobroker-daten';
+import { type Geraetezeile, gruppenInstanzen, planAus, raumgeraeteAus, vorschlag } from './inhalte/grundriss';
+import { IoBrokerDaten, raeumeLesen, zigbeeGruppen } from './iobroker-daten';
 import { httpAbruf } from './quellen/abruf';
 import {
     KALENDER_MAX,
@@ -105,11 +105,15 @@ class MyzelDisplays extends utils.Adapter {
                 return;
             }
             const vorhanden = (Array.isArray(m.geraete) ? m.geraete : []) as Geraetezeile[];
-            const r = vorschlag(plan, await raeumeLesen(this), vorhanden);
+            const raeume = await raeumeLesen(this);
+            const gruppen = await zigbeeGruppen(this, gruppenInstanzen(raeume));
+            const r = vorschlag(plan, raeume, vorhanden, gruppen);
             antwort({
                 native: { grundrissGeraete: r.zeilen },
                 result:
                     `${plan.raeume.length} Räume im Plan, ${r.neu} Geräte ergänzt` +
+                    `${r.inGruppen > 0 ? `; ${r.inGruppen} stecken in Gruppen und wurden nicht einzeln aufgenommen` : ''}` +
+                    `${r.unklar > 0 ? `; Zigbee2MQTT nennt seine Gruppen gerade nicht, deshalb ${r.unklar} einzelne Lichter ausgelassen` : ''}` +
                     `${r.ohneRaum.length > 0 ? `; kein Raum in ioBroker für: ${r.ohneRaum.join(', ')}` : ''}. ` +
                     'Einstellungen speichern nicht vergessen',
             });

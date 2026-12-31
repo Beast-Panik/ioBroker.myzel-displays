@@ -19,9 +19,11 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var iobroker_daten_exports = {};
 __export(iobroker_daten_exports, {
   IoBrokerDaten: () => IoBrokerDaten,
-  raeumeLesen: () => raeumeLesen
+  raeumeLesen: () => raeumeLesen,
+  zigbeeGruppen: () => zigbeeGruppen
 });
 module.exports = __toCommonJS(iobroker_daten_exports);
+var import_zigbee_gruppen = require("./zigbee-gruppen");
 const nameAus = (name) => {
   var _a, _b;
   if (typeof name === "string") {
@@ -127,9 +129,22 @@ async function raeumeLesen(adapter) {
   }
   return raeume;
 }
+async function zigbeeGruppen(adapter, instanzen) {
+  return new Map(
+    await Promise.all(
+      instanzen.map(async (i) => {
+        var _a;
+        const o = await adapter.getForeignObjectAsync(`system.adapter.${i}`);
+        const adresse = (0, import_zigbee_gruppen.oberflaeche)((_a = o == null ? void 0 : o.native) != null ? _a : {});
+        return [i, adresse ? await (0, import_zigbee_gruppen.gruppenLesen)(adresse, i) : void 0];
+      })
+    )
+  );
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   IoBrokerDaten,
-  raeumeLesen
+  raeumeLesen,
+  zigbeeGruppen
 });
 //# sourceMappingURL=iobroker-daten.js.map
