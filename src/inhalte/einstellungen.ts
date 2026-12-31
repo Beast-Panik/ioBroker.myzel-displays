@@ -16,6 +16,7 @@ export const ARTEN = [
     'rollladen',
     'nachrichten',
     'abfall',
+    'grundriss',
 ] as const;
 export type Art = (typeof ARTEN)[number];
 
@@ -33,7 +34,8 @@ export interface Zeile {
 // messwerte: zeilen; text: dp (Wert), dp2 (Info); schalter: dp; licht: dp (an), dp2 (Helligkeit), dp3 (Weißton),
 // dp4 (Farbe); thermostat: dp (Ist), dp2 (Soll), tafel = „regler“ für einen Regler statt − und +; rollladen: dp (Position, 100 = offen), dp2 (Stopp);
 // nachrichten: die Schlagzeilen der RSS-Quellen; abfall: tafel = Kennung der Tonne, leer = alle Tonnen;
-// sonne und mond: tafel = Ansicht (SONNEN_ANSICHTEN, MOND_ANSICHTEN), leer = die erste.
+// sonne und mond: tafel = Ansicht (SONNEN_ANSICHTEN, MOND_ANSICHTEN), leer = die erste;
+// grundriss: tafel = Drehung im Uhrzeigersinn (0, 90, 180, 270), der Plan steht in den Instanzeinstellungen (grundriss.ts).
 export interface Quelle {
     art: Art;
     titel: string;

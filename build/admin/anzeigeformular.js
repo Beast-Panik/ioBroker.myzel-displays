@@ -27,6 +27,7 @@ __export(anzeigeformular_exports, {
 });
 module.exports = __toCommonJS(anzeigeformular_exports);
 var import_einstellungen = require("../inhalte/einstellungen");
+var import_grundriss = require("../inhalte/grundriss");
 const t = (de, en) => ({ de, en });
 const ART_NAMEN = {
   leer: t("\u2013 leer \u2013", "\u2013 empty \u2013"),
@@ -42,9 +43,16 @@ const ART_NAMEN = {
   thermostat: t("Thermostat", "Thermostat"),
   rollladen: t("Rollladen", "Shutter"),
   nachrichten: t("Nachrichten (RSS)", "News (RSS)"),
-  abfall: t("Abfallkalender", "Waste calendar")
+  abfall: t("Abfallkalender", "Waste calendar"),
+  grundriss: t("Grundriss", "Floor plan")
 };
-const NUR_KACHEL = ["thermostat", "rollladen", "nachrichten"];
+const DREHUNG_NAMEN = {
+  0: t("wie im Plan (0\xB0)", "as in the plan (0\xB0)"),
+  90: t("90\xB0 nach rechts", "90\xB0 clockwise"),
+  180: t("auf den Kopf (180\xB0)", "upside down (180\xB0)"),
+  270: t("90\xB0 nach links", "90\xB0 counterclockwise")
+};
+const NUR_KACHEL = ["thermostat", "rollladen", "nachrichten", "grundriss"];
 const NUR_START = ["mond"];
 const SONNEN_NAMEN = {
   zeiten: t("Auf- und Untergang", "Sunrise and sunset"),
@@ -503,6 +511,7 @@ function formular(e, katalog, raster = import_einstellungen.RASTER_VORGABE, vors
       tafel: q.art === "tafel" ? q.tafel || "#1" : "#1",
       tonne: q.art === "abfall" ? q.tafel : "",
       feed: q.art === "nachrichten" ? q.tafel : "",
+      drehung: q.art === "grundriss" && import_grundriss.DREHUNGEN.find((g) => g === q.tafel) || "0",
       bedienung: q.art === "thermostat" && q.tafel === "regler" ? "regler" : "knoepfe",
       ...dpDaten(
         "",
@@ -555,6 +564,7 @@ function ausFormular(d, alt, verschluessele) {
     };
   });
   const kacheln = (Array.isArray(d.kacheln) ? d.kacheln : []).map((k) => {
+    var _a;
     const art = import_einstellungen.ARTEN.includes(k.art) ? k.art : "leer";
     const q = (0, import_einstellungen.leereQuelle)(art);
     q.titel = MIT_TITEL.includes(art) ? s(k.titel).slice(0, 40) : "";
@@ -564,7 +574,7 @@ function ausFormular(d, alt, verschluessele) {
     } else {
       Object.assign(q, dps);
     }
-    q.tafel = art === "tafel" ? s(k.tafel) || "#1" : art === "abfall" ? s(k.tonne) : art === "nachrichten" ? s(k.feed).slice(0, 40) : art === "thermostat" && s(k.bedienung) === "regler" ? "regler" : "";
+    q.tafel = art === "tafel" ? s(k.tafel) || "#1" : art === "abfall" ? s(k.tonne) : art === "nachrichten" ? s(k.feed).slice(0, 40) : art === "thermostat" && s(k.bedienung) === "regler" ? "regler" : art === "grundriss" ? (_a = import_grundriss.DREHUNGEN.find((g) => g === s(k.drehung))) != null ? _a : "0" : "";
     return {
       seite: zahl(k.seite, 1, import_einstellungen.SEITEN_MAX, 1),
       x: zahl(k.x, 1, 12, 1),
@@ -685,6 +695,27 @@ function kachelFelder(raster, tafeln, tonnen, feeds) {
       xs: 12,
       sm: 6,
       md: 4
+    },
+    {
+      type: "select",
+      attr: "drehung",
+      label: t("Plan drehen", "Rotate the plan"),
+      options: import_grundriss.DREHUNGEN.map((g) => ({ label: DREHUNG_NAMEN[g], value: g })),
+      default: "0",
+      hidden: ist("art", "grundriss"),
+      xs: 12,
+      sm: 6,
+      md: 4
+    },
+    {
+      type: "staticText",
+      attr: "_grundriss",
+      text: t(
+        "Plan und Ger\xE4te der R\xE4ume stehen in den Instanzeinstellungen, Reiter Grundriss. Ein liegender Plan passt gut auf 4 \xD7 3 Felder, ein stehender auf 4 \xD7 6. Braucht Tab5-Firmware 0.13 oder neuer.",
+        "The plan and the devices of the rooms are in the instance settings, tab Floor plan. A landscape plan fits 4 \xD7 3 cells, a portrait one 4 \xD7 6. Needs Tab5 firmware 0.13 or newer."
+      ),
+      hidden: ist("art", "grundriss"),
+      xs: 12
     },
     ...Object.entries(dpFelder("", "art", import_einstellungen.ARTEN)).map(([attr, f]) => ({ ...f, attr })),
     zahlFeld("seite", "Seite", "Page", import_einstellungen.SEITEN_MAX, true),

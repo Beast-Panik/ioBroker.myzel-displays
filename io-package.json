@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.20",
+        "version": "0.1.21",
         "news": {
+            "0.1.21": {
+                "en": "Floor plan (optional): new tile with your flat, rotatable in four directions, showing room temperatures and lights; tapping a room opens a card with its lights, sockets, heating and shutters; new settings tab with device suggestions from the ioBroker rooms; round button at the top right of the home page (Tab5 firmware 0.13.0)",
+                "de": "Grundriss (optional): neue Kachel mit der Wohnung, in vier Richtungen drehbar, mit Raumtemperaturen und Licht; Antippen eines Raums öffnet eine Karte mit Licht, Steckdosen, Heizung und Rollladen; neuer Reiter in den Einstellungen mit Gerätevorschlag aus den ioBroker-Räumen; runder Knopf oben rechts auf der Startseite (Tab5-Firmware 0.13.0)"
+            },
             "0.1.20": {
                 "en": "Firmware update shows its progress and the new version afterwards without reloading the page; page editor: the preview stays visible next to the tiles; no more log warnings about anzeige.gesperrt",
                 "de": "Firmware-Update zeigt den Fortschritt und danach die neue Version ohne Neuladen der Seite; Seiteneditor: die Vorschau bleibt neben den Kacheln sichtbar; keine Warnungen mehr im Log zu anzeige.gesperrt"
@@ -179,6 +183,8 @@
         "abfallKalender": [],
         "abfallTonnen": [],
         "bleNamen": [],
+        "grundrissPlan": "",
+        "grundrissGeraete": [],
         "bleDurchreicheInstanzen": "",
         "bleDurchreicheNamen": "S1-, B1-"
     },

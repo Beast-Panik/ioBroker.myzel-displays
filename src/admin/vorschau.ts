@@ -1,4 +1,5 @@
 import { ARTEN, type Art, RASTER_VORGABE, SEITEN_MAX } from '../inhalte/einstellungen';
+import { type Plan, gedreht } from '../inhalte/grundriss';
 import { ART_NAMEN } from './anzeigeformular';
 
 // Vorschau der Kachelseiten im Formular „Anzeige einrichten“: ein SVG je Aufruf, Seiten nebeneinander im Seitenformat
@@ -31,6 +32,7 @@ interface VKachel {
     h: number;
     art: Art;
     titel: string;
+    drehung: string;
 }
 
 const ganz = (v: unknown, min: number, max: number, vorgabe: number): number => {
@@ -51,7 +53,7 @@ export interface VorschauEingabe {
     zeilen?: unknown;
 }
 
-export function vorschauSvg(e: VorschauEingabe): string {
+export function vorschauSvg(e: VorschauEingabe, plan?: Plan): string {
     const spalten = ganz(e.spalten, 1, 12, RASTER_VORGABE.spalten);
     const zeilen = ganz(e.zeilen, 1, 16, RASTER_VORGABE.zeilen);
     const titel = (typeof e.seitentitel === 'string' ? e.seitentitel : '').split(',').map(t => t.trim());
@@ -71,6 +73,7 @@ export function vorschauSvg(e: VorschauEingabe): string {
             h: ganz(o.h, 1, 16, 1),
             art,
             titel: typeof o.titel === 'string' ? o.titel.trim() : '',
+            drehung: typeof o.drehung === 'string' ? o.drehung : '0',
         });
     });
 
@@ -139,7 +142,9 @@ export function vorschauSvg(e: VorschauEingabe): string {
                 `<rect x="${f(x0)}" y="${f(y0)}" width="${f(kw)}" height="${f(kh)}" rx="${DISPLAY.radius / MASS}" fill="${rot ? FARBE.fehlerGrund : FARBE.flaeche}" fill-opacity="${rot ? 0.6 : 1}"${rot ? ` stroke="${FARBE.fehler}" stroke-width="1.5"` : ''}/>`,
                 `<text x="${f(x0 + 5)}" y="${f(y0 + 11)}" font-size="6.5" fill="${FARBE.akzent}">${xml(kurz(`${k.nr} · ${ART_NAMEN[k.art].de}`, zeichen))}</text>`,
             );
-            if (k.titel && kh >= 24) {
+            if (k.art === 'grundriss' && plan) {
+                teile.push(planSvg(gedreht(plan, k.drehung), x0 + 4, y0 + 15, kw - 8, kh - 19));
+            } else if (k.titel && kh >= 24) {
                 teile.push(
                     `<text x="${f(x0 + 5)}" y="${f(y0 + 22)}" font-size="8" fill="${FARBE.text}">${xml(kurz(k.titel, Math.floor((kw - 10) / 4.6)))}</text>`,
                 );
@@ -180,6 +185,25 @@ export function vorschauSvg(e: VorschauEingabe): string {
     // Alles außerhalb von ASCII als Zeichenreferenz: dann ist das Bild unabhängig vom Zeichensatz, den der Browser annimmt
     const ascii = svg.replace(/[\u0080-\u{10ffff}]/gu, c => `&#${c.codePointAt(0)};`);
     return `data:image/svg+xml;charset=utf-8;base64,${Buffer.from(ascii, 'utf8').toString('base64')}`;
+}
+
+// Plan, eingepasst und mittig wie am Display
+function planSvg(p: Plan, x: number, y: number, b: number, h: number): string {
+    const m = Math.min(b / p.breite, h / p.hoehe);
+    if (m <= 0) {
+        return '';
+    }
+    const ox = x + (b - p.breite * m) / 2;
+    const oy = y + (h - p.hoehe * m) / 2;
+    const punkte = (l: [number, number][]): string => l.map(([a, c]) => `${f(ox + a * m)},${f(oy + c * m)}`).join(' ');
+    return [
+        `<polygon points="${punkte(p.aussen)}" fill="${FARBE.linie}"/>`,
+        ...p.raeume.map(r => `<polygon points="${punkte(r.umriss)}" fill="${FARBE.grund}"/>`),
+        ...p.raeume.map(
+            r =>
+                `<text x="${f(ox + r.mitte[0] * m)}" y="${f(oy + r.mitte[1] * m + 2)}" font-size="5.5" text-anchor="middle" fill="${FARBE.leise}">${xml(kurz(r.name, 14))}</text>`,
+        ),
+    ].join('');
 }
 
 function f(n: number): string {

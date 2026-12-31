@@ -94,6 +94,9 @@ const schema = {
     },
     // ungeprüft: Ein unbrauchbarer Code verhindert nur das Sperren, nicht den Start (sperre.ts)
     sperrCode: {},
+    // ungeprüft: Ein unbrauchbarer Plan lässt nur den Grundriss weg (inhalte/grundriss.ts)
+    grundrissPlan: {},
+    grundrissGeraete: {},
     bleDurchreicheInstanzen: { type: "string", maxLength: 200 },
     bleDurchreicheNamen: { type: "string", maxLength: 120 },
     sender: {

@@ -191,8 +191,36 @@ export interface Abfall {
     fehler?: string;
 }
 
+// Grundriss, schon gedreht; alle Maße in Zentimetern, Linien als x, y, x, y, …
+export interface Grundriss {
+    art: 'grundriss';
+    titel: string;
+    breite: number;
+    hoehe: number;
+    aussen: number[];
+    // inhalt: Kennung des Raums (Inhalt raum), seine Karte öffnet sich beim Antippen
+    raeume: { inhalt: string; name: string; umriss: number[]; mitte: number[] }[];
+    // je x, y, Breite, Höhe
+    tueren: number[][];
+    fenster: number[][];
+    fehler?: string;
+}
+
+// Zustand eines Raums und die Inhalte auf seiner Karte
+export interface Raum {
+    art: 'raum';
+    titel: string;
+    wert?: string;
+    zusatz?: string;
+    // brennt mindestens ein Licht; null: kein Licht im Raum oder unbekannt
+    licht: boolean | null;
+    geraete: string[];
+}
+
 export type Inhalt =
     | Abfall
+    | Grundriss
+    | Raum
     | Wetter
     | Tafel
     | Messwerte

@@ -13,6 +13,7 @@ import {
     ZEILEN,
     leereQuelle,
 } from '../inhalte/einstellungen';
+import { DREHUNGEN } from '../inhalte/grundriss';
 
 // Formular „Anzeige einrichten“ im Gerätemanager. jsonConfig kennt keine verschachtelten Tabellen, deshalb liegen die
 // Plätze der Startseite flach (p0_art, p0_z1_dp, …); die Kacheln der weiteren Seiten stehen in einem Akkordeon, je
@@ -38,10 +39,19 @@ export const ART_NAMEN: Record<Art, Text> = {
     rollladen: t('Rollladen', 'Shutter'),
     nachrichten: t('Nachrichten (RSS)', 'News (RSS)'),
     abfall: t('Abfallkalender', 'Waste calendar'),
+    grundriss: t('Grundriss', 'Floor plan'),
+};
+
+// Drehung des Grundrisses im Uhrzeigersinn; die Beschriftung bleibt aufrecht
+const DREHUNG_NAMEN: Record<(typeof DREHUNGEN)[number], Text> = {
+    0: t('wie im Plan (0°)', 'as in the plan (0°)'),
+    90: t('90° nach rechts', '90° clockwise'),
+    180: t('auf den Kopf (180°)', 'upside down (180°)'),
+    270: t('90° nach links', '90° counterclockwise'),
 };
 
 // Nur auf den weiteren Seiten; die Startseite zeigt sie nicht
-const NUR_KACHEL: Art[] = ['thermostat', 'rollladen', 'nachrichten'];
+const NUR_KACHEL: Art[] = ['thermostat', 'rollladen', 'nachrichten', 'grundriss'];
 // Nur auf der Startseite
 const NUR_START: Art[] = ['mond'];
 
@@ -530,6 +540,7 @@ export function formular(
             tafel: q.art === 'tafel' ? q.tafel || '#1' : '#1',
             tonne: q.art === 'abfall' ? q.tafel : '',
             feed: q.art === 'nachrichten' ? q.tafel : '',
+            drehung: (q.art === 'grundriss' && DREHUNGEN.find(g => g === q.tafel)) || '0',
             bedienung: q.art === 'thermostat' && q.tafel === 'regler' ? 'regler' : 'knoepfe',
             ...dpDaten(
                 '',
@@ -615,7 +626,9 @@ export function ausFormular(
                     ? s(k.feed).slice(0, 40)
                     : art === 'thermostat' && s(k.bedienung) === 'regler'
                       ? 'regler'
-                      : '';
+                      : art === 'grundriss'
+                        ? (DREHUNGEN.find(g => g === s(k.drehung)) ?? '0')
+                        : '';
         return {
             seite: zahl(k.seite, 1, SEITEN_MAX, 1),
             x: zahl(k.x, 1, 12, 1),
@@ -753,6 +766,27 @@ function kachelFelder(
             xs: 12,
             sm: 6,
             md: 4,
+        },
+        {
+            type: 'select',
+            attr: 'drehung',
+            label: t('Plan drehen', 'Rotate the plan'),
+            options: DREHUNGEN.map(g => ({ label: DREHUNG_NAMEN[g], value: g })),
+            default: '0',
+            hidden: ist('art', 'grundriss'),
+            xs: 12,
+            sm: 6,
+            md: 4,
+        },
+        {
+            type: 'staticText',
+            attr: '_grundriss',
+            text: t(
+                'Plan und Geräte der Räume stehen in den Instanzeinstellungen, Reiter Grundriss. Ein liegender Plan passt gut auf 4 × 3 Felder, ein stehender auf 4 × 6. Braucht Tab5-Firmware 0.13 oder neuer.',
+                'The plan and the devices of the rooms are in the instance settings, tab Floor plan. A landscape plan fits 4 × 3 cells, a portrait one 4 × 6. Needs Tab5 firmware 0.13 or newer.',
+            ),
+            hidden: ist('art', 'grundriss'),
+            xs: 12,
         },
         ...Object.entries(dpFelder('', 'art', ARTEN)).map(([attr, f]) => ({ ...f, attr })),
         zahlFeld('seite', 'Seite', 'Page', SEITEN_MAX, true),

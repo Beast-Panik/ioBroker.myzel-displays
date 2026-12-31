@@ -51,5 +51,22 @@
     "Lock mode help": "Locked displays show a large flashing warning sign and accept no input until the code is entered on the display. The correct code releases all displays. The data point sperre.alle always locks and releases all displays together. The lock survives restarts and works without a connection to ioBroker. Requires Tab5 firmware 0.12.0 or newer.",
     "Unlock code (4 digits)": "Unlock code (4 digits)",
     "Empty = lock mode off": "Empty: lock mode not available",
-    "Exactly 4 digits": "Exactly 4 digits"
+    "Exactly 4 digits": "Exactly 4 digits",
+    "Floor plan": "Floor plan",
+    "Floor plan help": "Paste the floor plan here once. It stays in ioBroker and on your displays. Then add a tile „Floor plan“ to a page of the display; there you also choose the rotation.",
+    "Floor plan (JSON, metres)": "Floor plan (JSON, metres)",
+    "Suggest devices from the ioBroker rooms": "Suggest devices from the ioBroker rooms",
+    "Room devices help": "These devices appear on the card of a room, at most 12 per room. Remove what you do not need; existing entries stay unchanged when you press the button again. Main state: on/off, actual temperature, position or temperature. Second state: brightness, target temperature, stop or humidity.",
+    "Room": "Room",
+    "Kind": "Kind",
+    "Light": "Light",
+    "Switch or socket": "Switch or socket",
+    "Thermostat": "Thermostat",
+    "Shutter": "Shutter",
+    "Temperature and humidity": "Temperature and humidity",
+    "Name on the display": "Name on the display",
+    "Main state": "Main state",
+    "Second state": "Second state",
+    "Colour temperature (optional)": "Colour temperature (optional)",
+    "Colour (optional)": "Colour (optional)"
 }

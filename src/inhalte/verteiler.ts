@@ -20,6 +20,7 @@ import {
     weissAus,
     weissZu,
 } from './format';
+import { type Plan, type Raumgeraet, geraetId, grundrissInhalt, raumId } from './grundriss';
 import type {
     Abfall,
     Befehl,
@@ -27,6 +28,7 @@ import type {
     Ereignis,
     Inhalt,
     Meldung,
+    Raum,
     Sender,
     Stand,
     Tafel,
@@ -98,6 +100,8 @@ export interface VerteilerOptionen {
     durchreiche?: { nachricht: (id: string, n: VomDisplay) => void; displayGetrennt: (id: string) => void };
     // Sperrmodus (sperre.ts)
     sperre?: (id: string, n: SperreVomDisplay) => void;
+    // Grundriss mit den Geräten der Räume (grundriss.ts)
+    grundriss?: { plan?: Plan; fehler?: string; geraete: Raumgeraet[] };
     verzoegerungMs?: number;
 }
 
@@ -106,6 +110,8 @@ interface Display {
     e: DisplayEinstellungen;
     // Inhalts-ID zu Quelle
     quellen: Map<string, Quelle>;
+    // Räume des Grundrisses: Kennung zu Name und Inhalts-IDs der Geräte; leer ohne Grundriss-Kachel
+    raeume: Map<string, { name: string; geraete: string[] }>;
     gesendet: Map<string, string>;
     offen: Set<string>;
     timer?: NodeJS.Timeout;
@@ -122,6 +128,7 @@ const TITEL: Record<string, string> = {
     rollladen: 'Rollladen',
     nachrichten: 'Nachrichten',
     abfall: 'Abfall',
+    grundriss: 'Grundriss',
 };
 
 const zahlAus = (val: unknown): number | null => {
@@ -154,6 +161,7 @@ export class Verteiler {
             ziel,
             e: await this.o.einstellungen(id),
             quellen: new Map(),
+            raeume: new Map(),
             gesendet: new Map(),
             offen: new Set(),
             befehle: new Map(),
@@ -219,6 +227,11 @@ export class Verteiler {
             for (const [inhalt, q] of d.quellen) {
                 if (datenpunkteVon(q).includes(dp)) {
                     this.vormerken(id, d, inhalt);
+                    for (const [raum, r] of d.raeume) {
+                        if (r.geraete.includes(inhalt)) {
+                            this.vormerken(id, d, raum);
+                        }
+                    }
                 }
             }
         }
@@ -428,6 +441,7 @@ export class Verteiler {
         const e = d.e;
         const raster = d.ziel.geraet.raster ?? RASTER_VORGABE;
         d.quellen.clear();
+        d.raeume.clear();
         const start = e.start.map((q, i) => {
             if (q.art === 'leer') {
                 return null;
@@ -452,6 +466,9 @@ export class Verteiler {
                 inhalt: `k${i}`,
             });
         });
+        if ([...d.quellen.values()].some(q => q.art === 'grundriss')) {
+            this.raeumeAnlegen(d);
+        }
         const a = e.anzeige;
         const stand: Stand = {
             t: 'stand',
@@ -486,8 +503,22 @@ export class Verteiler {
         };
         d.ziel.sende(stand);
         await this.abosAbgleichen();
-        d.offen = new Set(d.quellen.keys());
+        d.offen = new Set([...d.quellen.keys(), ...d.raeume.keys()]);
         await this.senden(id, d);
+    }
+
+    private raeumeAnlegen(d: Display): void {
+        const g = this.o.grundriss;
+        g?.plan?.raeume.forEach((r, i) => {
+            const geraete = g.geraete
+                .filter(x => x.raum === r.id)
+                .map((x, j) => {
+                    const id = geraetId(i, j);
+                    d.quellen.set(id, x.quelle);
+                    return id;
+                });
+            d.raeume.set(raumId(i), { name: r.name, geraete });
+        });
     }
 
     private vormerken(id: string, d: Display, inhalt: string): void {
@@ -515,7 +546,8 @@ export class Verteiler {
         };
         for (const inhaltId of offen) {
             const q = d.quellen.get(inhaltId);
-            const inhalt = q ? await this.rechne(q) : null;
+            const raum = d.raeume.get(inhaltId);
+            const inhalt = raum ? await this.rechneRaum(d, raum) : q ? await this.rechne(q) : null;
             const text = JSON.stringify(inhalt);
             if (d.gesendet.get(inhaltId) === text) {
                 continue;
@@ -527,7 +559,8 @@ export class Verteiler {
                 );
                 continue;
             }
-            if (groesse + laenge > grenze) {
+            // höchstens 64 Inhalte je Nachricht (protokoll/v1)
+            if (groesse + laenge > grenze || Object.keys(paket).length >= 64) {
                 raus();
             }
             d.gesendet.set(inhaltId, text);
@@ -560,6 +593,45 @@ export class Verteiler {
             this.infos.set(dp, await this.o.daten.info(dp).catch(() => undefined));
         }
         return this.infos.get(dp);
+    }
+
+    // Temperatur vom ersten Messwert, sonst vom Thermostat; Licht: an, sobald eines brennt
+    private async rechneRaum(d: Display, raum: { name: string; geraete: string[] }): Promise<Raum> {
+        let mess: { wert: string; zusatz?: string } | undefined;
+        let ist: string | undefined;
+        let licht: boolean | null = null;
+        for (const id of raum.geraete) {
+            const q = d.quellen.get(id);
+            if (!q) {
+                continue;
+            }
+            if (q.art === 'licht') {
+                const an = alsJaNein((await this.zustand(q.dp))?.val);
+                licht = licht === true || an === true ? true : (an ?? licht);
+            } else if (q.art === 'messwerte' && !mess) {
+                const z = q.zeilen[0];
+                const [s, i, s2, i2] = [
+                    await this.zustand(z.dp),
+                    await this.info(z.dp),
+                    await this.zustand(z.dp2),
+                    await this.info(z.dp2),
+                ];
+                mess = {
+                    wert: i ? formatiere(s?.val, i, 16) : '–',
+                    ...(i2 ? { zusatz: formatiere(s2?.val, i2, 16) } : {}),
+                };
+            } else if (q.art === 'thermostat' && q.dp && ist === undefined) {
+                const i = await this.info(q.dp);
+                ist = i ? formatiere((await this.zustand(q.dp))?.val, i, 16) : undefined;
+            }
+        }
+        return {
+            art: 'raum',
+            titel: raum.name,
+            ...(mess ?? (ist === undefined ? {} : { wert: ist })),
+            licht,
+            geraete: raum.geraete,
+        };
     }
 
     private async rechne(q: Quelle): Promise<Inhalt | null> {
@@ -733,6 +805,22 @@ export class Verteiler {
                     stopp: !!q.dp2 && (i2?.schreibbar ?? false),
                     schreibbar: i?.schreibbar ?? false,
                 };
+            }
+            case 'grundriss': {
+                const g = this.o.grundriss;
+                return g?.plan
+                    ? grundrissInhalt(g.plan, q)
+                    : {
+                          art: 'grundriss',
+                          titel: (q.titel || TITEL.grundriss).slice(0, 40),
+                          breite: 100,
+                          hoehe: 100,
+                          aussen: [],
+                          raeume: [],
+                          tueren: [],
+                          fenster: [],
+                          fehler: (g?.fehler ?? 'Kein Grundriss in den Einstellungen').slice(0, 120),
+                      };
             }
             case 'abfall':
                 return abfallInhalt(q, this.o.quellen());

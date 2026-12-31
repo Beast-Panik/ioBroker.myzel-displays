@@ -18,7 +18,8 @@ var __copyProps = (to, from, except, desc) => {
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 var iobroker_daten_exports = {};
 __export(iobroker_daten_exports, {
-  IoBrokerDaten: () => IoBrokerDaten
+  IoBrokerDaten: () => IoBrokerDaten,
+  raeumeLesen: () => raeumeLesen
 });
 module.exports = __toCommonJS(iobroker_daten_exports);
 const nameAus = (name) => {
@@ -98,8 +99,37 @@ class IoBrokerDaten {
     await this.adapter.setForeignStateAsync(dp, wert, false);
   }
 }
+async function raeumeLesen(adapter) {
+  var _a, _b, _c;
+  const enums = (_a = (await adapter.getEnumsAsync("rooms"))["enum.rooms"]) != null ? _a : {};
+  const raeume = [];
+  for (const [id, e] of Object.entries(enums)) {
+    const alle = [...new Set((_b = e.common.members) != null ? _b : [])];
+    const geraete = [];
+    for (const m of alle.filter((x) => !alle.some((y) => x.startsWith(`${y}.`)))) {
+      const o = await adapter.getForeignObjectAsync(m);
+      if (!o) {
+        continue;
+      }
+      const zustaende = (await adapter.getObjectViewAsync("system", "state", { startkey: `${m}.`, endkey: `${m}.\u9999` })).rows.map((r) => r.value);
+      geraete.push({
+        id: m,
+        name: nameAus((_c = o.common) == null ? void 0 : _c.name) || m,
+        zustaende: [...o.type === "state" ? [o] : [], ...zustaende].map((z) => ({
+          id: z._id,
+          rolle: z.common.role,
+          typ: z.common.type,
+          schreibbar: z.common.write !== false
+        }))
+      });
+    }
+    raeume.push({ name: nameAus(e.common.name) || id.slice("enum.rooms.".length), geraete });
+  }
+  return raeume;
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
-  IoBrokerDaten
+  IoBrokerDaten,
+  raeumeLesen
 });
 //# sourceMappingURL=iobroker-daten.js.map

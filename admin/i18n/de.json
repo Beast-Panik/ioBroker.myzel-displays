@@ -51,5 +51,22 @@
     "Lock mode help": "Gesperrte Displays zeigen ein großes, blinkendes Warnschild und nehmen keine Eingaben an, bis am Display der Code eingegeben wird. Der richtige Code gibt alle Displays frei. Der Datenpunkt sperre.alle sperrt und entsperrt immer alle Displays gemeinsam. Die Sperre gilt auch nach einem Neustart und ohne Verbindung zu ioBroker. Braucht Tab5-Firmware 0.12.0 oder neuer.",
     "Unlock code (4 digits)": "Code zum Entsperren (4 Ziffern)",
     "Empty = lock mode off": "Leer: Sperrmodus nicht nutzbar",
-    "Exactly 4 digits": "Genau 4 Ziffern"
+    "Exactly 4 digits": "Genau 4 Ziffern",
+    "Floor plan": "Grundriss",
+    "Floor plan help": "Den Grundriss hier einmal als Text einfügen. Er bleibt in ioBroker und auf deinen Displays. Danach auf einer Seite des Displays eine Kachel „Grundriss“ anlegen; dort wird auch die Drehung gewählt.",
+    "Floor plan (JSON, metres)": "Grundriss (JSON, in Metern)",
+    "Suggest devices from the ioBroker rooms": "Geräte aus den ioBroker-Räumen vorschlagen",
+    "Room devices help": "Diese Geräte stehen auf der Karte eines Raums, höchstens 12 je Raum. Was du nicht brauchst, einfach löschen; vorhandene Einträge bleiben beim erneuten Drücken unverändert. Erster Datenpunkt: An/aus, Isttemperatur, Position oder Temperatur. Zweiter Datenpunkt: Helligkeit, Solltemperatur, Stopp oder Feuchte.",
+    "Room": "Raum",
+    "Kind": "Art",
+    "Light": "Licht",
+    "Switch or socket": "Schalter oder Steckdose",
+    "Thermostat": "Thermostat",
+    "Shutter": "Rollladen",
+    "Temperature and humidity": "Temperatur und Feuchte",
+    "Name on the display": "Name auf dem Display",
+    "Main state": "Erster Datenpunkt",
+    "Second state": "Zweiter Datenpunkt",
+    "Colour temperature (optional)": "Weißton (optional)",
+    "Colour (optional)": "Farbe (optional)"
 }

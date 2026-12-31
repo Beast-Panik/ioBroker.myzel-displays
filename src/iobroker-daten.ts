@@ -1,4 +1,5 @@
 import type { Datenpunktinfo } from './inhalte/format';
+import type { Raummitglied } from './inhalte/grundriss';
 import type { Datenquelle, Zustand } from './inhalte/verteiler';
 
 // Fremde Datenpunkte für die Inhalte der Displays
@@ -87,4 +88,39 @@ export class IoBrokerDaten implements Datenquelle {
     public async schreibe(dp: string, wert: boolean | number | string): Promise<void> {
         await this.adapter.setForeignStateAsync(dp, wert, false);
     }
+}
+
+/**
+ * Räume aus ioBroker (enum.rooms) mit ihren Geräten; Kanäle und Datenpunkte eines Geräts zählen nicht noch einmal.
+ *
+ * @param adapter Adapter
+ */
+export async function raeumeLesen(adapter: ioBroker.Adapter): Promise<{ name: string; geraete: Raummitglied[] }[]> {
+    const enums = (await adapter.getEnumsAsync('rooms'))['enum.rooms'] ?? {};
+    const raeume = [];
+    for (const [id, e] of Object.entries(enums)) {
+        const alle = [...new Set(e.common.members ?? [])];
+        const geraete: Raummitglied[] = [];
+        for (const m of alle.filter(x => !alle.some(y => x.startsWith(`${y}.`)))) {
+            const o = await adapter.getForeignObjectAsync(m);
+            if (!o) {
+                continue;
+            }
+            const zustaende = (
+                await adapter.getObjectViewAsync('system', 'state', { startkey: `${m}.`, endkey: `${m}.\u9999` })
+            ).rows.map(r => r.value);
+            geraete.push({
+                id: m,
+                name: nameAus(o.common?.name) || m,
+                zustaende: [...(o.type === 'state' ? [o] : []), ...zustaende].map(z => ({
+                    id: z._id,
+                    rolle: z.common.role,
+                    typ: z.common.type,
+                    schreibbar: z.common.write !== false,
+                })),
+            });
+        }
+        raeume.push({ name: nameAus(e.common.name) || id.slice('enum.rooms.'.length), geraete });
+    }
+    return raeume;
 }

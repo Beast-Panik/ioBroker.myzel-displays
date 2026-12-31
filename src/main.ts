@@ -19,7 +19,8 @@ import { einstellungenAus, mitHelligkeit } from './inhalte/einstellungen';
 import { Sperre } from './inhalte/sperre';
 import type { BleProbeAuftrag, Sender, VomDisplay } from './inhalte/typen';
 import { type Quellstand, Verteiler } from './inhalte/verteiler';
-import { IoBrokerDaten } from './iobroker-daten';
+import { type Geraetezeile, planAus, raumgeraeteAus, vorschlag } from './inhalte/grundriss';
+import { IoBrokerDaten, raeumeLesen } from './iobroker-daten';
 import { httpAbruf } from './quellen/abruf';
 import {
     KALENDER_MAX,
@@ -82,10 +83,49 @@ class MyzelDisplays extends utils.Adapter {
         this.on('message', obj => this.nachricht(obj));
     }
 
+    // Knopf und Auswahl im Reiter Grundriss: Geräte aus den Räumen von ioBroker vorschlagen, Räume des Plans nennen
+    private async grundrissNachricht(obj: ioBroker.Message): Promise<void> {
+        const antwort = (a: object): void => {
+            if (obj.callback) {
+                this.sendTo(obj.from, obj.command, a, obj.callback);
+            }
+        };
+        const m = (typeof obj.message === 'object' && obj.message !== null ? obj.message : {}) as Record<
+            string,
+            unknown
+        >;
+        try {
+            const { plan, fehler } = planAus(m.plan ?? this.config.grundrissPlan);
+            if (obj.command === 'grundrissRaeume') {
+                antwort((plan?.raeume ?? []).map(r => ({ label: r.name, value: r.id })));
+                return;
+            }
+            if (!plan) {
+                antwort({ error: fehler ?? 'Erst den Grundriss einfügen' });
+                return;
+            }
+            const vorhanden = (Array.isArray(m.geraete) ? m.geraete : []) as Geraetezeile[];
+            const r = vorschlag(plan, await raeumeLesen(this), vorhanden);
+            antwort({
+                native: { grundrissGeraete: r.zeilen },
+                result:
+                    `${plan.raeume.length} Räume im Plan, ${r.neu} Geräte ergänzt` +
+                    `${r.ohneRaum.length > 0 ? `; kein Raum in ioBroker für: ${r.ohneRaum.join(', ')}` : ''}. ` +
+                    'Einstellungen speichern nicht vergessen',
+            });
+        } catch (e) {
+            antwort({ error: (e as Error).message });
+        }
+    }
+
     // Nachrichten aus dem Admin, die nicht an den Gerätemanager gehen (der nimmt nur `dm:…`)
     private nachricht(obj: ioBroker.Message): void {
         if (obj.command === 'abfallTonnen' || obj.command === 'abfallLoeschen') {
             void this.abfallNachricht(obj);
+            return;
+        }
+        if (obj.command === 'grundrissVorschlag' || obj.command === 'grundrissRaeume') {
+            void this.grundrissNachricht(obj);
             return;
         }
         if (obj.command === 'bleNamen') {
@@ -103,7 +143,7 @@ class MyzelDisplays extends utils.Adapter {
         if (obj.command === 'vorschau' && obj.callback) {
             let bild = '';
             try {
-                bild = vorschauSvg((obj.message ?? {}) as VorschauEingabe);
+                bild = vorschauSvg((obj.message ?? {}) as VorschauEingabe, planAus(this.config.grundrissPlan).plan);
             } catch (e) {
                 this.log.warn(`Vorschau der Seiten: ${(e as Error).message}`);
             }
@@ -181,7 +221,12 @@ class MyzelDisplays extends utils.Adapter {
         } catch (e) {
             this.log.warn(`Bluetooth: Namen aus den Einstellungen nicht übernommen: ${(e as Error).message}`);
         }
+        const plan = planAus(this.config.grundrissPlan);
+        if (plan.fehler) {
+            this.log.warn(`Grundriss: ${plan.fehler}`);
+        }
         const verteiler = new Verteiler({
+            grundriss: { ...plan, geraete: raumgeraeteAus(this.config.grundrissGeraete) },
             daten: new IoBrokerDaten(this),
             log: this.log,
             quellen: () => quellen.stand,

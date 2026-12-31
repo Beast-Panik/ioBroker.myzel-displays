@@ -348,6 +348,148 @@
                     "md": 4
                 }
             }
+        },
+        "_grundriss": {
+            "type": "panel",
+            "label": "Floor plan",
+            "items": {
+                "_grundrissHinweis": {
+                    "type": "staticText",
+                    "text": "Floor plan help",
+                    "xs": 12
+                },
+                "grundrissPlan": {
+                    "type": "text",
+                    "label": "Floor plan (JSON, metres)",
+                    "minRows": 4,
+                    "maxRows": 10,
+                    "maxLength": 60000,
+                    "xs": 12
+                },
+                "_grundrissVorschlag": {
+                    "type": "sendTo",
+                    "label": "Suggest devices from the ioBroker rooms",
+                    "command": "grundrissVorschlag",
+                    "jsonData": "{\"plan\": ${JSON.stringify(data.grundrissPlan || '')}, \"geraete\": ${JSON.stringify(data.grundrissGeraete || [])}}",
+                    "useNative": true,
+                    "showProcess": true,
+                    "variant": "outlined",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "newLine": true
+                },
+                "_grundrissGeraeteHinweis": {
+                    "type": "staticText",
+                    "text": "Room devices help",
+                    "xs": 12
+                },
+                "grundrissGeraete": {
+                    "type": "accordion",
+                    "titleAttr": "zeile",
+                    "clone": true,
+                    "xs": 12,
+                    "newLine": true,
+                    "items": [
+                        {
+                            "type": "text",
+                            "attr": "zeile",
+                            "label": "",
+                            "hidden": "true",
+                            "onChange": {
+                                "alsoDependsOn": [
+                                    "raum",
+                                    "titel"
+                                ],
+                                "calculateFunc": "[data.raum, data.titel].filter(Boolean).join(' · ')",
+                                "ignoreOwnChanges": true
+                            },
+                            "xs": 12
+                        },
+                        {
+                            "type": "selectSendTo",
+                            "attr": "raum",
+                            "label": "Room",
+                            "command": "grundrissRaeume",
+                            "manual": true,
+                            "xs": 12,
+                            "sm": 4
+                        },
+                        {
+                            "type": "select",
+                            "attr": "art",
+                            "label": "Kind",
+                            "options": [
+                                {
+                                    "label": "Light",
+                                    "value": "licht"
+                                },
+                                {
+                                    "label": "Switch or socket",
+                                    "value": "schalter"
+                                },
+                                {
+                                    "label": "Thermostat",
+                                    "value": "thermostat"
+                                },
+                                {
+                                    "label": "Shutter",
+                                    "value": "rollladen"
+                                },
+                                {
+                                    "label": "Temperature and humidity",
+                                    "value": "messwerte"
+                                }
+                            ],
+                            "default": "licht",
+                            "xs": 12,
+                            "sm": 4
+                        },
+                        {
+                            "type": "text",
+                            "attr": "titel",
+                            "label": "Name on the display",
+                            "maxLength": 40,
+                            "xs": 12,
+                            "sm": 4
+                        },
+                        {
+                            "type": "objectId",
+                            "attr": "dp",
+                            "label": "Main state",
+                            "hidden": "!['licht','schalter','thermostat','rollladen','messwerte'].includes(data.art)",
+                            "xs": 12,
+                            "sm": 6,
+                            "newLine": true
+                        },
+                        {
+                            "type": "objectId",
+                            "attr": "dp2",
+                            "label": "Second state",
+                            "hidden": "!['licht','thermostat','rollladen','messwerte'].includes(data.art)",
+                            "xs": 12,
+                            "sm": 6
+                        },
+                        {
+                            "type": "objectId",
+                            "attr": "dp3",
+                            "label": "Colour temperature (optional)",
+                            "hidden": "!['licht'].includes(data.art)",
+                            "xs": 12,
+                            "sm": 6,
+                            "newLine": true
+                        },
+                        {
+                            "type": "objectId",
+                            "attr": "dp4",
+                            "label": "Colour (optional)",
+                            "hidden": "!['licht'].includes(data.art)",
+                            "xs": 12,
+                            "sm": 6
+                        }
+                    ]
+                }
+            }
         }
     }
 }

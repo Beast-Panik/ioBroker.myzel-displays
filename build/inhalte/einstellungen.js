@@ -50,7 +50,8 @@ const ARTEN = [
   "thermostat",
   "rollladen",
   "nachrichten",
-  "abfall"
+  "abfall",
+  "grundriss"
 ];
 const ZEILEN = 3;
 const SONNEN_ANSICHTEN = ["zeiten", "kurve", "ring"];

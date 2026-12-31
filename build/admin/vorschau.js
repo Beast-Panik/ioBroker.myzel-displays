@@ -22,6 +22,7 @@ __export(vorschau_exports, {
 });
 module.exports = __toCommonJS(vorschau_exports);
 var import_einstellungen = require("../inhalte/einstellungen");
+var import_grundriss = require("../inhalte/grundriss");
 var import_anzeigeformular = require("./anzeigeformular");
 const MASS = 4;
 const DISPLAY = { breite: 720, hoehe: 1280, rand: 24, luecke: 16, oben: 150, unten: 72, radius: 28 };
@@ -54,7 +55,7 @@ const xml = (s) => s.replace(/[&<>"']/g, (c) => {
   return (_a = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]) != null ? _a : c;
 });
 const kurz = (s, max) => s.length <= max ? s : `${s.slice(0, Math.max(1, max - 1))}\u2026`;
-function vorschauSvg(e) {
+function vorschauSvg(e, plan) {
   var _a;
   const spalten = ganz(e.spalten, 1, 12, import_einstellungen.RASTER_VORGABE.spalten);
   const zeilen = ganz(e.zeilen, 1, 16, import_einstellungen.RASTER_VORGABE.zeilen);
@@ -74,7 +75,8 @@ function vorschauSvg(e) {
       b: ganz(o.b, 1, 12, 1),
       h: ganz(o.h, 1, 16, 1),
       art,
-      titel: typeof o.titel === "string" ? o.titel.trim() : ""
+      titel: typeof o.titel === "string" ? o.titel.trim() : "",
+      drehung: typeof o.drehung === "string" ? o.drehung : "0"
     });
   });
   const w = DISPLAY.breite / MASS;
@@ -137,7 +139,9 @@ function vorschauSvg(e) {
         `<rect x="${f(x0)}" y="${f(y0)}" width="${f(kw)}" height="${f(kh)}" rx="${DISPLAY.radius / MASS}" fill="${rot ? FARBE.fehlerGrund : FARBE.flaeche}" fill-opacity="${rot ? 0.6 : 1}"${rot ? ` stroke="${FARBE.fehler}" stroke-width="1.5"` : ""}/>`,
         `<text x="${f(x0 + 5)}" y="${f(y0 + 11)}" font-size="6.5" fill="${FARBE.akzent}">${xml(kurz(`${k.nr} \xB7 ${import_anzeigeformular.ART_NAMEN[k.art].de}`, zeichen))}</text>`
       );
-      if (k.titel && kh >= 24) {
+      if (k.art === "grundriss" && plan) {
+        teile.push(planSvg((0, import_grundriss.gedreht)(plan, k.drehung), x0 + 4, y0 + 15, kw - 8, kh - 19));
+      } else if (k.titel && kh >= 24) {
         teile.push(
           `<text x="${f(x0 + 5)}" y="${f(y0 + 22)}" font-size="8" fill="${FARBE.text}">${xml(kurz(k.titel, Math.floor((kw - 10) / 4.6)))}</text>`
         );
@@ -170,6 +174,22 @@ function vorschauSvg(e) {
   const svg = `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${breite + 4} ${hoehe + 4}" width="${breite + 4}" height="${hoehe + 4}" font-family="Roboto, 'Segoe UI', system-ui, sans-serif">${teile.join("")}</svg>`;
   const ascii = svg.replace(/[\u0080-\u{10ffff}]/gu, (c) => `&#${c.codePointAt(0)};`);
   return `data:image/svg+xml;charset=utf-8;base64,${Buffer.from(ascii, "utf8").toString("base64")}`;
+}
+function planSvg(p, x, y, b, h) {
+  const m = Math.min(b / p.breite, h / p.hoehe);
+  if (m <= 0) {
+    return "";
+  }
+  const ox = x + (b - p.breite * m) / 2;
+  const oy = y + (h - p.hoehe * m) / 2;
+  const punkte = (l) => l.map(([a, c]) => `${f(ox + a * m)},${f(oy + c * m)}`).join(" ");
+  return [
+    `<polygon points="${punkte(p.aussen)}" fill="${FARBE.linie}"/>`,
+    ...p.raeume.map((r) => `<polygon points="${punkte(r.umriss)}" fill="${FARBE.grund}"/>`),
+    ...p.raeume.map(
+      (r) => `<text x="${f(ox + r.mitte[0] * m)}" y="${f(oy + r.mitte[1] * m + 2)}" font-size="5.5" text-anchor="middle" fill="${FARBE.leise}">${xml(kurz(r.name, 14))}</text>`
+    )
+  ].join("");
 }
 function f(n) {
   return (Math.round(n * 10) / 10).toString();

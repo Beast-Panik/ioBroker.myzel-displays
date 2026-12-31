@@ -5,7 +5,9 @@
     "$defs": {
         "version": {
             "description": "Protokollversion. Das Display sendet die neueste, die es kennt; der Adapter antwortet in dieser oder lehnt mit fehler version ab.",
-            "enum": [1]
+            "enum": [
+                1
+            ]
         },
         "displayId": {
             "description": "Vom Display vorgeschlagen (Modell und die letzten drei Bytes der MAC), vom Admin bestätigt; Name des Objekts displays.<id>",
@@ -45,7 +47,12 @@
         "geraet": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["modell", "firmware", "breite", "hoehe"],
+            "required": [
+                "modell",
+                "firmware",
+                "breite",
+                "hoehe"
+            ],
             "properties": {
                 "modell": {
                     "type": "string",
@@ -70,7 +77,10 @@
                     "description": "Raster der Kachelseiten (Spalten mal Zeilen)",
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["spalten", "zeilen"],
+                    "required": [
+                        "spalten",
+                        "zeilen"
+                    ],
                     "properties": {
                         "spalten": {
                             "type": "integer",
@@ -87,7 +97,16 @@
             }
         },
         "fehlercode": {
-            "enum": ["zugang", "version", "rechte", "ungueltig", "zuviel", "abgelehnt", "abgelaufen", "intern"]
+            "enum": [
+                "zugang",
+                "version",
+                "rechte",
+                "ungueltig",
+                "zuviel",
+                "abgelehnt",
+                "abgelaufen",
+                "intern"
+            ]
         },
         "adresse": {
             "description": "host:port, IPv6 in eckigen Klammern",
@@ -127,7 +146,16 @@
             ]
         },
         "verkehrsmittel": {
-            "enum": ["sbahn", "bus", "ubahn", "tram", "regio", "fern", "sev", "sonst"]
+            "enum": [
+                "sbahn",
+                "bus",
+                "ubahn",
+                "tram",
+                "regio",
+                "fern",
+                "sev",
+                "sonst"
+            ]
         },
         "sekunden": {
             "description": "Sekunden seit 1970 (UTC)",
@@ -183,6 +211,12 @@
                 },
                 {
                     "$ref": "#/$defs/inhalt_abfall"
+                },
+                {
+                    "$ref": "#/$defs/inhalt_grundriss"
+                },
+                {
+                    "$ref": "#/$defs/inhalt_raum"
                 }
             ]
         },
@@ -190,7 +224,18 @@
             "description": "Wetter vom DWD über Bright Sky; Stunden von heute bis übermorgen",
             "type": "object",
             "additionalProperties": false,
-            "required": ["art", "ort", "temp", "himmel", "tag", "max", "min", "regen", "stunden", "zeit"],
+            "required": [
+                "art",
+                "ort",
+                "temp",
+                "himmel",
+                "tag",
+                "max",
+                "min",
+                "regen",
+                "stunden",
+                "zeit"
+            ],
             "properties": {
                 "art": {
                     "const": "wetter"
@@ -253,7 +298,13 @@
                     "items": {
                         "type": "object",
                         "additionalProperties": false,
-                        "required": ["z", "t", "r", "h", "tag"],
+                        "required": [
+                            "z",
+                            "t",
+                            "r",
+                            "h",
+                            "tag"
+                        ],
                         "properties": {
                             "z": {
                                 "$ref": "gemeinsam.schema.json#/$defs/sekunden"
@@ -302,7 +353,12 @@
             "description": "Abfahrten einer Livehub-Tafel; ts ist die erwartete Abfahrt",
             "type": "object",
             "additionalProperties": false,
-            "required": ["art", "name", "halt", "abfahrten"],
+            "required": [
+                "art",
+                "name",
+                "halt",
+                "abfahrten"
+            ],
             "properties": {
                 "art": {
                     "const": "tafel"
@@ -325,7 +381,15 @@
                     "items": {
                         "type": "object",
                         "additionalProperties": false,
-                        "required": ["linie", "mittel", "ziel", "ts", "plan", "echtzeit", "faellt"],
+                        "required": [
+                            "linie",
+                            "mittel",
+                            "ziel",
+                            "ts",
+                            "plan",
+                            "echtzeit",
+                            "faellt"
+                        ],
                         "properties": {
                             "linie": {
                                 "type": "string",
@@ -371,7 +435,11 @@
             "description": "Werte aus ioBroker, vom Adapter mit Einheit formatiert; der Knoten zeigt die erste Zeile",
             "type": "object",
             "additionalProperties": false,
-            "required": ["art", "titel", "zeilen"],
+            "required": [
+                "art",
+                "titel",
+                "zeilen"
+            ],
             "properties": {
                 "art": {
                     "const": "messwerte"
@@ -386,7 +454,10 @@
                     "items": {
                         "type": "object",
                         "additionalProperties": false,
-                        "required": ["name", "wert"],
+                        "required": [
+                            "name",
+                            "wert"
+                        ],
                         "properties": {
                             "name": {
                                 "type": "string",
@@ -429,7 +500,11 @@
             "description": "Auf- und Untergang rechnet das Display selbst",
             "type": "object",
             "additionalProperties": false,
-            "required": ["art", "lat", "lon"],
+            "required": [
+                "art",
+                "lat",
+                "lon"
+            ],
             "properties": {
                 "art": {
                     "const": "sonne"
@@ -450,7 +525,11 @@
                 },
                 "ansicht": {
                     "description": "Höhenkurve über 24 Stunden oder 24-Stunden-Ring statt Auf- und Untergang (Tab5 ab 0.10.23)",
-                    "enum": ["zeiten", "kurve", "ring"]
+                    "enum": [
+                        "zeiten",
+                        "kurve",
+                        "ring"
+                    ]
                 }
             }
         },
@@ -458,7 +537,11 @@
             "description": "Mondphase, Auf- und Untergang rechnet das Display selbst (Tab5 ab 0.10.23)",
             "type": "object",
             "additionalProperties": false,
-            "required": ["art", "lat", "lon"],
+            "required": [
+                "art",
+                "lat",
+                "lon"
+            ],
             "properties": {
                 "art": {
                     "const": "mond"
@@ -479,7 +562,13 @@
                 },
                 "ansicht": {
                     "description": "Phase, Woche, Mondmonat, Bahn am Himmel oder Sonne und Mond zusammen",
-                    "enum": ["phase", "woche", "monat", "bahn", "himmel"]
+                    "enum": [
+                        "phase",
+                        "woche",
+                        "monat",
+                        "bahn",
+                        "himmel"
+                    ]
                 }
             }
         },
@@ -487,7 +576,10 @@
             "description": "Senderliste; den Strom spielt das Display selbst",
             "type": "object",
             "additionalProperties": false,
-            "required": ["art", "sender"],
+            "required": [
+                "art",
+                "sender"
+            ],
             "properties": {
                 "art": {
                     "const": "radio"
@@ -498,7 +590,10 @@
                     "items": {
                         "type": "object",
                         "additionalProperties": false,
-                        "required": ["name", "url"],
+                        "required": [
+                            "name",
+                            "url"
+                        ],
                         "properties": {
                             "name": {
                                 "type": "string",
@@ -517,7 +612,11 @@
         "inhalt_text": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["art", "titel", "wert"],
+            "required": [
+                "art",
+                "titel",
+                "wert"
+            ],
             "properties": {
                 "art": {
                     "const": "text"
@@ -539,7 +638,12 @@
         "inhalt_schalter": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["art", "titel", "an", "schreibbar"],
+            "required": [
+                "art",
+                "titel",
+                "an",
+                "schreibbar"
+            ],
             "properties": {
                 "art": {
                     "const": "schalter"
@@ -580,7 +684,13 @@
         "inhalt_licht": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["art", "titel", "an", "hell", "schreibbar"],
+            "required": [
+                "art",
+                "titel",
+                "an",
+                "hell",
+                "schreibbar"
+            ],
             "properties": {
                 "art": {
                     "const": "licht"
@@ -666,7 +776,17 @@
             "description": "Heizung: Ist- und Solltemperatur",
             "type": "object",
             "additionalProperties": false,
-            "required": ["art", "titel", "ist", "soll", "min", "max", "schritt", "einheit", "schreibbar"],
+            "required": [
+                "art",
+                "titel",
+                "ist",
+                "soll",
+                "min",
+                "max",
+                "schritt",
+                "einheit",
+                "schreibbar"
+            ],
             "properties": {
                 "art": {
                     "const": "thermostat"
@@ -722,7 +842,13 @@
             "description": "Rollladen: Position 0 (zu) bis 100 (offen)",
             "type": "object",
             "additionalProperties": false,
-            "required": ["art", "titel", "position", "stopp", "schreibbar"],
+            "required": [
+                "art",
+                "titel",
+                "position",
+                "stopp",
+                "schreibbar"
+            ],
             "properties": {
                 "art": {
                     "const": "rollladen"
@@ -755,7 +881,11 @@
             "description": "Schlagzeilen der RSS-Quellen als Liste",
             "type": "object",
             "additionalProperties": false,
-            "required": ["art", "titel", "meldungen"],
+            "required": [
+                "art",
+                "titel",
+                "meldungen"
+            ],
             "properties": {
                 "art": {
                     "const": "nachrichten"
@@ -770,7 +900,10 @@
                     "items": {
                         "type": "object",
                         "additionalProperties": false,
-                        "required": ["quelle", "titel"],
+                        "required": [
+                            "quelle",
+                            "titel"
+                        ],
                         "properties": {
                             "quelle": {
                                 "type": "string",
@@ -793,7 +926,11 @@
             "description": "Abfallkalender: eine Tonne oder alle, nach Tagen bis zur Abholung sortiert",
             "type": "object",
             "additionalProperties": false,
-            "required": ["art", "titel", "tonnen"],
+            "required": [
+                "art",
+                "titel",
+                "tonnen"
+            ],
             "properties": {
                 "art": {
                     "const": "abfall"
@@ -808,7 +945,11 @@
                     "items": {
                         "type": "object",
                         "additionalProperties": false,
-                        "required": ["name", "farbe", "tage"],
+                        "required": [
+                            "name",
+                            "farbe",
+                            "tage"
+                        ],
                         "properties": {
                             "name": {
                                 "type": "string",
@@ -820,7 +961,10 @@
                             },
                             "tage": {
                                 "description": "Tage bis zur nächsten Abholung, 0 = heute; null = kein Termin mehr",
-                                "type": ["integer", "null"],
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
                                 "minimum": 0,
                                 "maximum": 400
                             },
@@ -842,7 +986,10 @@
             "description": "Laufschrift: Schlagzeilen, Wetter heute bis übermorgen oder beides",
             "type": "object",
             "additionalProperties": false,
-            "required": ["art", "meldungen"],
+            "required": [
+                "art",
+                "meldungen"
+            ],
             "properties": {
                 "art": {
                     "const": "ticker"
@@ -858,7 +1005,10 @@
                     "items": {
                         "type": "object",
                         "additionalProperties": false,
-                        "required": ["quelle", "titel"],
+                        "required": [
+                            "quelle",
+                            "titel"
+                        ],
                         "properties": {
                             "quelle": {
                                 "type": "string",
@@ -878,6 +1028,164 @@
                 "fehler": {
                     "type": "string",
                     "maxLength": 120
+                }
+            }
+        },
+        "inhalt_grundriss": {
+            "description": "Grundriss, schon gedreht; Maße in Zentimetern, Linien als x, y, x, y, … (ab Tab5 0.13)",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "art",
+                "titel",
+                "breite",
+                "hoehe",
+                "aussen",
+                "raeume",
+                "tueren",
+                "fenster"
+            ],
+            "properties": {
+                "art": {
+                    "const": "grundriss"
+                },
+                "titel": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "breite": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20000
+                },
+                "hoehe": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20000
+                },
+                "aussen": {
+                    "type": "array",
+                    "maxItems": 128,
+                    "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 20000
+                    }
+                },
+                "raeume": {
+                    "type": "array",
+                    "maxItems": 16,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "inhalt",
+                            "name",
+                            "umriss",
+                            "mitte"
+                        ],
+                        "properties": {
+                            "inhalt": {
+                                "$ref": "#/$defs/inhaltId"
+                            },
+                            "name": {
+                                "type": "string",
+                                "maxLength": 40
+                            },
+                            "umriss": {
+                                "type": "array",
+                                "maxItems": 128,
+                                "items": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 20000
+                                }
+                            },
+                            "mitte": {
+                                "type": "array",
+                                "minItems": 2,
+                                "maxItems": 2,
+                                "items": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 20000
+                                }
+                            }
+                        }
+                    }
+                },
+                "tueren": {
+                    "type": "array",
+                    "maxItems": 48,
+                    "items": {
+                        "type": "array",
+                        "minItems": 4,
+                        "maxItems": 4,
+                        "items": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 20000
+                        }
+                    }
+                },
+                "fenster": {
+                    "type": "array",
+                    "maxItems": 48,
+                    "items": {
+                        "type": "array",
+                        "minItems": 4,
+                        "maxItems": 4,
+                        "items": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 20000
+                        }
+                    }
+                },
+                "fehler": {
+                    "type": "string",
+                    "maxLength": 120
+                }
+            }
+        },
+        "inhalt_raum": {
+            "description": "Raum im Grundriss; geraete sind die Inhalte auf seiner Karte",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "art",
+                "titel",
+                "licht",
+                "geraete"
+            ],
+            "properties": {
+                "art": {
+                    "const": "raum"
+                },
+                "titel": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "wert": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "zusatz": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "licht": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "geraete": {
+                    "type": "array",
+                    "maxItems": 12,
+                    "items": {
+                        "$ref": "#/$defs/inhaltId"
+                    }
                 }
             }
         }
