@@ -55,7 +55,6 @@ export interface Betrieb {
     lies?: (pfad: string) => Promise<Buffer>;
     // Firmware, die mit dem Adapter von GitHub kam; der übliche Weg, weil im Admin nichts hochgeladen wird
     mitgeliefert?: () => Promise<Mitgeliefert[]>;
-    verschluessele?: (text: string) => string;
 }
 
 export interface VerwaltungOptionen {
@@ -519,7 +518,7 @@ export class Verwaltung {
             if (!neu) {
                 return KEINE_AENDERUNG;
             }
-            const e = ausFormular(neu, alt, b.verschluessele ?? (t => t));
+            const e = ausFormular(neu, alt);
             await b.ablage.setzeAnzeige(id, einstellungenAus(e));
             return KEINE_AENDERUNG;
         });

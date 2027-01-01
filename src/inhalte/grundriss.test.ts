@@ -183,7 +183,7 @@ describe('Grundriss', () => {
     it('bleibt im Formular erhalten und steht in der Vorschau', () => {
         const e = { ...vorgabe(), kacheln: [kachel('270')] };
         const { data } = formular(einstellungenAus(e), []);
-        const neu = einstellungenAus(ausFormular(data, einstellungenAus(e), t => t));
+        const neu = einstellungenAus(ausFormular(data, einstellungenAus(e)));
         expect(neu.kacheln[0].quelle).to.include({ art: 'grundriss', tafel: '270' });
         const svg = (p?: typeof plan): string =>
             Buffer.from(vorschauSvg({ kacheln: data.kacheln }, p).split(',')[1], 'base64').toString();
@@ -216,7 +216,6 @@ describe('Grundriss', () => {
             log: { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined },
             quellen: () => ({ livehub: false, katalog: [], tafeln: new Map(), ticker: [], sender: [] }),
             einstellungen: () => Promise.resolve(einstellungenAus({ ...vorgabe(), kacheln })),
-            entschluessele: t => t,
             messwerte: () => undefined,
             verzoegerungMs: 2,
             grundriss: {

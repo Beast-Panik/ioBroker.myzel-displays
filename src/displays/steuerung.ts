@@ -163,21 +163,6 @@ export const MESSWERTE: Record<string, Common> = {
         write: false,
     },
     'messwerte.lage': { name: n('Lage', 'Orientation'), type: 'string', role: 'text', read: true, write: false },
-    'messwerte.anwesend': {
-        name: n('Jemand vor dem Display (Kamera)', 'Presence (camera)'),
-        type: 'boolean',
-        role: 'sensor.motion',
-        read: true,
-        write: false,
-    },
-    'messwerte.raumhelligkeit': {
-        name: n('Raumhelligkeit (Kamera, relativ)', 'Room brightness (camera, relative)'),
-        type: 'number',
-        role: 'value.brightness',
-        unit: '%',
-        read: true,
-        write: false,
-    },
     'messwerte.geraeusch': {
         name: n('Geräuschpegel (relativ)', 'Noise level (relative)'),
         type: 'number',
@@ -357,8 +342,6 @@ export function datenpunkteAus(w: DisplayMesswerte): Record<string, ioBroker.Sta
     setze('messwerte.speicher', w.speicher);
     setze('messwerte.bewegt', w.bewegt ? w.bewegt * 1000 : undefined);
     setze('messwerte.lage', w.lage);
-    setze('messwerte.anwesend', w.anwesend);
-    setze('messwerte.raumhelligkeit', w.raumhell);
     setze('messwerte.geraeusch', w.geraeusch);
     setze('info.neustart', w.neustart && neustartText(w.neustart).text);
     setze('anzeige.an', w.an);

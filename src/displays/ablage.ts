@@ -207,6 +207,13 @@ export class IoBrokerAblage implements Displayablage {
                 native: {},
             });
         }
+        // Datenpunkte der früheren Kamerafunktion (bis 0.1.26) bekämen nie wieder einen Wert
+        for (const name of ['anwesend', 'raumhelligkeit']) {
+            const alt = `displays.${id}.messwerte.${name}`;
+            if (await this.adapter.getObjectAsync(alt)) {
+                await this.adapter.delObjectAsync(alt);
+            }
+        }
         for (const [name, common] of Object.entries({ ...STEUERUNG, ...MESSWERTE })) {
             await this.adapter.setObjectNotExistsAsync(`displays.${id}.${name}`, { type: 'state', common, native: {} });
         }

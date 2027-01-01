@@ -241,7 +241,6 @@ class MyzelDisplays extends utils.Adapter {
             log: this.log,
             quellen: () => quellen.stand,
             einstellungen: async id => einstellungenAus(await ablage.anzeige(id)),
-            entschluessele: text => this.decrypt(text),
             messwerte: (id, werte) => {
                 void ablage.schreibeWerte(id, datenpunkteAus(werte));
                 const neustart = werte.neustart && neustartText(werte.neustart);
@@ -348,7 +347,6 @@ class MyzelDisplays extends utils.Adapter {
                 const { file } = await this.readFileAsync(this.namespace, teile.slice(1).join('/'));
                 return Buffer.isBuffer(file) ? file : Buffer.from(file);
             },
-            verschluessele: text => this.encrypt(text),
             // Ordner firmware im Paket (build/main.js liegt eine Ebene tiefer); einmal gelesen, gilt bis zum Neustart
             mitgeliefert: () =>
                 (mitgeliefert ??= mitgelieferteAbbilder(join(__dirname, '..', 'firmware'), text =>

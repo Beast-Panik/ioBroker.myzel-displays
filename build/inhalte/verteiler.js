@@ -371,17 +371,8 @@ class Verteiler {
         zeitplan: (0, import_einstellungen.wochenplan)(a),
         wachSek: a.wachSek,
         startNachSek: a.startNachSek,
-        kamera: a.kameraAn ? {
-          an: true,
-          benutzer: a.kameraBenutzer,
-          passwort: a.kameraPasswort ? this.o.entschluessele(a.kameraPasswort) : "",
-          drehung: a.kameraDrehung
-        } : { an: false },
         sensoren: {
           bewegungWeckt: a.bewegungWeckt,
-          kamera: a.kameraSensor,
-          anwesenheitWeckt: a.kameraSensor && a.anwesenheitWeckt,
-          autoHelligkeit: a.kameraSensor && a.autoHelligkeit,
           geraeusch: a.geraeusch,
           ble: a.ble,
           bleDurchreiche: a.ble && a.bleDurchreiche

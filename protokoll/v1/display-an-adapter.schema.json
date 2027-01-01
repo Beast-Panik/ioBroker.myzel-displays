@@ -290,9 +290,11 @@
                             "enum": ["hochkant", "hochkantKopf", "quer", "querLinks", "liegt", "unbekannt"]
                         },
                         "anwesend": {
+                            "description": "Nur Tab5 bis 0.14 (Kamera); wird nicht mehr ausgewertet",
                             "type": "boolean"
                         },
                         "raumhell": {
+                            "description": "Nur Tab5 bis 0.14 (Kamera); wird nicht mehr ausgewertet",
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 100

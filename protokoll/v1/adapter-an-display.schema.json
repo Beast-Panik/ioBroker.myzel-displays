@@ -260,15 +260,6 @@
                                 "bewegungWeckt": {
                                     "type": "boolean"
                                 },
-                                "kamera": {
-                                    "type": "boolean"
-                                },
-                                "anwesenheitWeckt": {
-                                    "type": "boolean"
-                                },
-                                "autoHelligkeit": {
-                                    "type": "boolean"
-                                },
                                 "geraeusch": {
                                     "type": "boolean"
                                 },
@@ -278,29 +269,6 @@
                                 "bleDurchreiche": {
                                     "description": "Bluetooth-Durchreiche für Etikettendrucker erlaubt (nur mit ble)",
                                     "type": "boolean"
-                                }
-                            }
-                        },
-                        "kamera": {
-                            "type": "object",
-                            "additionalProperties": false,
-                            "required": ["an"],
-                            "properties": {
-                                "an": {
-                                    "type": "boolean"
-                                },
-                                "benutzer": {
-                                    "type": "string",
-                                    "maxLength": 40
-                                },
-                                "passwort": {
-                                    "type": "string",
-                                    "maxLength": 64
-                                },
-                                "drehung": {
-                                    "type": "integer",
-                                    "minimum": 0,
-                                    "maximum": 3
                                 }
                             }
                         }

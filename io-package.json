@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.26",
+        "version": "0.1.27",
         "news": {
+            "0.1.27": {
+                "en": "Camera functions removed (RTSP stream, camera as presence and brightness sensor) together with their settings and states, which frees more memory on the Tab5 (firmware 0.15.0); motion sensors from ioBroker still wake the screen",
+                "de": "Kamerafunktionen entfernt (RTSP-Bild, Kamera als Anwesenheits- und Helligkeitssensor), samt Einstellungen und Datenpunkten; das schafft auf dem Tab5 mehr freien Speicher (Firmware 0.15.0). Bewegungsmelder aus ioBroker wecken den Bildschirm weiterhin"
+            },
             "0.1.26": {
                 "en": "Firmware updates no longer get stuck on displays with many contents: the Tab5 keeps contents in its large memory, leaving about 80 KB more for WiFi and Bluetooth, and the adapter sends the image in smaller parts (Tab5 firmware 0.14.3)",
                 "de": "Firmware-Updates bleiben auf Displays mit vielen Inhalten nicht mehr hängen: Das Tab5 hält die Inhalte im großen Speicher und hat damit rund 80 KB mehr für WLAN und Bluetooth frei, und der Adapter sendet das Abbild in kleineren Teilen (Tab5-Firmware 0.14.3)"

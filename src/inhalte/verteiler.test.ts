@@ -73,7 +73,6 @@ function aufbau(e: DisplayEinstellungen, quellen: Partial<Quellstand> = {}) {
         log: still,
         quellen: () => stand,
         einstellungen: () => Promise.resolve(e),
-        entschluessele: t => `klar:${t}`,
         messwerte: (_id, w) => messwerte.push(w),
         ble: (_id, g) => bles.push(g),
         verzoegerungMs: 5,
@@ -404,15 +403,11 @@ describe('Verteiler', () => {
     it('weckt über den Bewegungsmelder und gibt BLE-Werte nur mit eingeschaltetem Proxy weiter', async () => {
         const e = vorgabe();
         e.anzeige.weckDp = 'hm.0.flur.bewegung';
-        e.anzeige.kameraSensor = true;
         e.anzeige.ble = true;
         const { v, gesendet, ziel, daten, bles } = aufbau(e);
         await v.angemeldet('tab5-e30d86', ziel);
         expect((gesendet[0].anzeige as Record<string, unknown>).sensoren).to.deep.equal({
             bewegungWeckt: true,
-            kamera: true,
-            anwesenheitWeckt: true,
-            autoHelligkeit: false,
             geraeusch: false,
             ble: true,
             bleDurchreiche: false,
@@ -447,7 +442,6 @@ describe('Verteiler', () => {
             log: still,
             quellen: () => daten.stand,
             einstellungen: () => Promise.resolve(structuredClone(e)),
-            entschluessele: t => t,
             messwerte: () => undefined,
             verzoegerungMs: 5,
         });
@@ -527,10 +521,8 @@ describe('Einstellungen der Anzeige', () => {
             },
         ];
         e.start[3] = { ...leereQuelle('licht'), dp: 's.on', dp3: 's.ct' };
-        e.anzeige.kameraPasswort = 'verschluesselt';
         e.anzeige.startNachSek = 0;
         const { data, schema } = formular(e, [], undefined, undefined, [], ['tagesschau', 'heise']);
-        expect(data.kameraPasswort).to.equal('');
         // Kacheln im Akkordeon: nur die Felder der eigenen Art, Kopf mit Nummer wie in der Vorschau
         const kacheln = data.kacheln as Record<string, unknown>[];
         expect(kacheln[0]).to.deep.include({
@@ -544,14 +536,12 @@ describe('Einstellungen der Anzeige', () => {
         // Felder anderer Arten zählen nicht, auch wenn sie noch gefüllt sind
         const mitResten = structuredClone(data);
         (mitResten.kacheln as Record<string, unknown>[])[1].licht_dp = 'rest';
-        const zurueck = einstellungenAus(ausFormular(mitResten, e, t => `v(${t})`));
+        const zurueck = einstellungenAus(ausFormular(mitResten, e));
         expect(zurueck).to.deep.equal(e);
-        const mitKennwort = ausFormular({ ...data, kameraPasswort: 'neu' }, e, t => `v(${t})`);
-        expect(mitKennwort.anzeige.kameraPasswort).to.equal('v(neu)');
         // Regler statt Knöpfen: hin und zurück
         const mitRegler = structuredClone(data);
         (mitRegler.kacheln as Record<string, unknown>[])[1].bedienung = 'regler';
-        const regler = einstellungenAus(ausFormular(mitRegler, e, t => t));
+        const regler = einstellungenAus(ausFormular(mitRegler, e));
         expect(regler.kacheln[1].quelle.tafel).to.equal('regler');
         expect((formular(regler, []).data.kacheln as Record<string, unknown>[])[1].bedienung).to.equal('regler');
     });
@@ -566,13 +556,13 @@ describe('Einstellungen der Anzeige', () => {
         const kachelArt = JSON.stringify((schema as unknown as { items: Record<string, unknown> }).items._seiten);
         expect(kachelArt).not.to.include('"value":"mond"');
         const geaendert = { ...data, p1_art: 'mond', p1_mond: 'woche', p2_sonne: 'ring' };
-        const zurueck = einstellungenAus(ausFormular(geaendert, e, t => t));
+        const zurueck = einstellungenAus(ausFormular(geaendert, e));
         expect(zurueck.start[1]).to.deep.include({ art: 'mond', tafel: 'woche' });
         expect(zurueck.start[2]).to.deep.include({ art: 'sonne', tafel: 'ring' });
         const wieder = formular(zurueck, []).data;
         expect(wieder).to.include({ p1_mond: 'woche', p2_sonne: 'ring' });
         // Auf- und Untergang bleibt ohne Angabe
-        const bisher = einstellungenAus(ausFormular({ ...data, p2_sonne: 'zeiten' }, e, t => t));
+        const bisher = einstellungenAus(ausFormular({ ...data, p2_sonne: 'zeiten' }, e));
         expect(bisher.start[2].tafel).to.equal('');
     });
 });

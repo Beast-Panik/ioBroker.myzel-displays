@@ -421,29 +421,6 @@ export function formular(
             newLine: true,
         },
         _sensoren: { type: 'header', text: t('Sensoren', 'Sensors'), size: 5, newLine: true },
-        kameraSensor: {
-            type: 'checkbox',
-            label: t(
-                'Kamera als Sensor: Anwesenheit und Raumhelligkeit (kein Bild verlässt das Display)',
-                'Camera as sensor: presence and room brightness',
-            ),
-            xs: 12,
-        },
-        anwesenheitWeckt: {
-            type: 'checkbox',
-            label: t('Anwesenheit weckt den Bildschirm', 'Presence wakes the screen'),
-            hidden: '!data.kameraSensor',
-            xs: 12,
-            sm: 6,
-            newLine: true,
-        },
-        autoHelligkeit: {
-            type: 'checkbox',
-            label: t('Helligkeit nach dem Raum richten', 'Adapt brightness to the room'),
-            hidden: '!data.kameraSensor',
-            xs: 12,
-            sm: 6,
-        },
         geraeusch: {
             type: 'checkbox',
             label: t(
@@ -471,37 +448,6 @@ export function formular(
             hidden: '!data.ble',
             xs: 12,
             newLine: true,
-        },
-        _kamera: { type: 'header', text: t('Kamera (RTSP im Heimnetz)', 'Camera (RTSP)'), size: 5, newLine: true },
-        kameraAn: { type: 'checkbox', label: t('Kamerabild per RTSP anbieten', 'Offer camera via RTSP'), xs: 12 },
-        kameraBenutzer: {
-            type: 'text',
-            label: t('Benutzer', 'User'),
-            maxLength: 40,
-            hidden: '!data.kameraAn',
-            xs: 12,
-            sm: 4,
-            newLine: true,
-        },
-        kameraPasswort: {
-            type: 'password',
-            label: t('Kennwort (leer lassen: unverändert)', 'Password (empty: unchanged)'),
-            hidden: '!data.kameraAn',
-            xs: 12,
-            sm: 4,
-        },
-        kameraDrehung: {
-            type: 'select',
-            label: t('Bildlage', 'Orientation'),
-            options: [
-                { label: t('quer wie der Sensor', 'landscape'), value: 0 },
-                { label: t('hochkant wie das Display', 'portrait'), value: 1 },
-                { label: t('180°', '180°'), value: 2 },
-                { label: t('hochkant andersherum', 'portrait, reversed'), value: 3 },
-            ],
-            hidden: '!data.kameraAn',
-            xs: 12,
-            sm: 4,
         },
     };
     const data: Daten = { seitentitel: e.seitentitel.join(', ') };
@@ -548,8 +494,7 @@ export function formular(
             ),
         };
     });
-    const { kameraPasswort: _versteckt, ...rest } = e.anzeige;
-    Object.assign(data, rest, { kameraPasswort: '' });
+    Object.assign(data, e.anzeige);
     return {
         schema: {
             type: 'tabs',
@@ -580,7 +525,6 @@ const zahl = (w: unknown, min: number, max: number, sonst: number): number => {
 export function ausFormular(
     d: Daten,
     alt: DisplayEinstellungen,
-    verschluessele: (text: string) => string,
 ): Omit<DisplayEinstellungen, 'start' | 'kacheln'> & { start: Quelle[]; kacheln: Kachel[] } {
     const start = PLAETZE.map((_, i): Quelle => {
         const p = `p${i}`;
@@ -638,7 +582,6 @@ export function ausFormular(
             quelle: q,
         };
     });
-    const passwort = s(d.kameraPasswort);
     return {
         start,
         seitentitel: s(d.seitentitel)
@@ -658,15 +601,8 @@ export function ausFormular(
             wochenendeBis: s(d.wochenendeBis) || alt.anzeige.wochenendeBis,
             wachSek: zahl(d.wachSek, 5, 3600, alt.anzeige.wachSek),
             startNachSek: zahl(d.startNachSek, 0, 3600, alt.anzeige.startNachSek),
-            kameraAn: d.kameraAn === true,
-            kameraBenutzer: s(d.kameraBenutzer).slice(0, 40),
-            kameraPasswort: passwort ? verschluessele(passwort.slice(0, 64)) : alt.anzeige.kameraPasswort,
-            kameraDrehung: zahl(d.kameraDrehung, 0, 3, alt.anzeige.kameraDrehung),
             bewegungWeckt: d.bewegungWeckt !== false,
             weckDp: s(d.weckDp),
-            kameraSensor: d.kameraSensor === true,
-            anwesenheitWeckt: d.anwesenheitWeckt !== false,
-            autoHelligkeit: d.autoHelligkeit === true,
             geraeusch: d.geraeusch === true,
             ble: d.ble === true,
             bleDurchreiche: d.ble === true && d.bleDurchreiche === true,

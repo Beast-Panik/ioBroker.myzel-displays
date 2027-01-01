@@ -427,7 +427,7 @@ class Verwaltung {
   // Startseite, Kachelseiten und Bildschirm; gespeichert in native.anzeige, der Verteiler schickt es sofort
   einrichten(id, ctx) {
     return this.sicher(ctx, "Anzeige einrichten", KEINE_AENDERUNG, async (b) => {
-      var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+      var _a, _b, _c, _d, _e, _f, _g, _h;
       const stand = await b.ablage.stand(id);
       if (stand.art !== "da" || !b.ablage.anzeige || !b.ablage.setzeAnzeige) {
         await ctx.showMessage(T.displayWeg);
@@ -457,7 +457,7 @@ class Verwaltung {
       if (!neu) {
         return KEINE_AENDERUNG;
       }
-      const e = (0, import_anzeigeformular.ausFormular)(neu, alt, (_i = b.verschluessele) != null ? _i : ((t) => t));
+      const e = (0, import_anzeigeformular.ausFormular)(neu, alt);
       await b.ablage.setzeAnzeige(id, (0, import_einstellungen.einstellungenAus)(e));
       return KEINE_AENDERUNG;
     });

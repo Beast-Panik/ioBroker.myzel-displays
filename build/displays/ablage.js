@@ -165,6 +165,12 @@ class IoBrokerAblage {
         native: {}
       });
     }
+    for (const name of ["anwesend", "raumhelligkeit"]) {
+      const alt = `displays.${id}.messwerte.${name}`;
+      if (await this.adapter.getObjectAsync(alt)) {
+        await this.adapter.delObjectAsync(alt);
+      }
+    }
     for (const [name, common] of Object.entries({ ...import_steuerung.STEUERUNG, ...import_steuerung.MESSWERTE })) {
       await this.adapter.setObjectNotExistsAsync(`displays.${id}.${name}`, { type: "state", common, native: {} });
     }

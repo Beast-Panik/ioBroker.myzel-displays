@@ -68,18 +68,10 @@ export interface Anzeigeeinstellungen {
     wachSek: number;
     // Weitere Seiten: ohne Berührung so viele Sekunden, dann zurück zur Startseite; 0 = nie
     startNachSek: number;
-    kameraAn: boolean;
-    kameraBenutzer: string;
-    // verschlüsselt mit adapter.encrypt
-    kameraPasswort: string;
-    kameraDrehung: number;
-    // Sensoren: Bewegen weckt (Lagesensor), Bewegungsmelder aus ioBroker weckt, Kamera als Sensor (Anwesenheit,
-    // Raumhelligkeit), Geräuschpegel, Bluetooth-Proxy
+    // Sensoren: Bewegen weckt (Lagesensor), Bewegungsmelder aus ioBroker weckt, Geräuschpegel,
+    // Bluetooth-Proxy
     bewegungWeckt: boolean;
     weckDp: string;
-    kameraSensor: boolean;
-    anwesenheitWeckt: boolean;
-    autoHelligkeit: boolean;
     geraeusch: boolean;
     ble: boolean;
     // Bluetooth-Durchreiche für Etikettendrucker (KONZEPT-DISPLAYS.md 15.3); nur mit ble, Vorgabe aus
@@ -148,15 +140,8 @@ export function vorgabe(): DisplayEinstellungen {
             wochenendeBis: '23:00',
             wachSek: 30,
             startNachSek: 60,
-            kameraAn: false,
-            kameraBenutzer: '',
-            kameraPasswort: '',
-            kameraDrehung: 1,
             bewegungWeckt: true,
             weckDp: '',
-            kameraSensor: false,
-            anwesenheitWeckt: true,
-            autoHelligkeit: false,
             geraeusch: false,
             ble: false,
             bleDurchreiche: false,
@@ -229,15 +214,8 @@ export function einstellungenAus(w: unknown): DisplayEinstellungen {
             wochenendeBis: uhrzeit(a.wochenendeBis, v.anzeige.wochenendeBis),
             wachSek: ganz(a.wachSek, 5, 3600, v.anzeige.wachSek),
             startNachSek: ganz(a.startNachSek, 0, 3600, v.anzeige.startNachSek),
-            kameraAn: jaNein(a.kameraAn, v.anzeige.kameraAn),
-            kameraBenutzer: text(a.kameraBenutzer, 40),
-            kameraPasswort: text(a.kameraPasswort, 400),
-            kameraDrehung: ganz(a.kameraDrehung, 0, 3, v.anzeige.kameraDrehung),
             bewegungWeckt: jaNein(a.bewegungWeckt, v.anzeige.bewegungWeckt),
             weckDp: datenpunkt(a.weckDp),
-            kameraSensor: jaNein(a.kameraSensor, v.anzeige.kameraSensor),
-            anwesenheitWeckt: jaNein(a.anwesenheitWeckt, v.anzeige.anwesenheitWeckt),
-            autoHelligkeit: jaNein(a.autoHelligkeit, v.anzeige.autoHelligkeit),
             geraeusch: jaNein(a.geraeusch, v.anzeige.geraeusch),
             ble: jaNein(a.ble, v.anzeige.ble),
             bleDurchreiche: jaNein(a.bleDurchreiche, v.anzeige.bleDurchreiche),

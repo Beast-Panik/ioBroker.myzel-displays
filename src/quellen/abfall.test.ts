@@ -263,7 +263,7 @@ describe('Abfallkalender', () => {
         ];
         const { data } = formular(e, [], undefined, undefined, tonnen);
         expect(data.p1_tonne).to.equal('gelb');
-        const zurueck = ausFormular(data, e, t => t);
+        const zurueck = ausFormular(data, e);
         expect(zurueck.start[1]).to.deep.include({ art: 'abfall', tafel: 'gelb' });
         expect(zurueck.kacheln[0].quelle).to.deep.include({ art: 'abfall', tafel: '' });
     });

@@ -183,21 +183,6 @@ const MESSWERTE = {
     write: false
   },
   "messwerte.lage": { name: n("Lage", "Orientation"), type: "string", role: "text", read: true, write: false },
-  "messwerte.anwesend": {
-    name: n("Jemand vor dem Display (Kamera)", "Presence (camera)"),
-    type: "boolean",
-    role: "sensor.motion",
-    read: true,
-    write: false
-  },
-  "messwerte.raumhelligkeit": {
-    name: n("Raumhelligkeit (Kamera, relativ)", "Room brightness (camera, relative)"),
-    type: "number",
-    role: "value.brightness",
-    unit: "%",
-    read: true,
-    write: false
-  },
   "messwerte.geraeusch": {
     name: n("Ger\xE4uschpegel (relativ)", "Noise level (relative)"),
     type: "number",
@@ -363,8 +348,6 @@ function datenpunkteAus(w) {
   setze("messwerte.speicher", w.speicher);
   setze("messwerte.bewegt", w.bewegt ? w.bewegt * 1e3 : void 0);
   setze("messwerte.lage", w.lage);
-  setze("messwerte.anwesend", w.anwesend);
-  setze("messwerte.raumhelligkeit", w.raumhell);
   setze("messwerte.geraeusch", w.geraeusch);
   setze("info.neustart", w.neustart && neustartText(w.neustart).text);
   setze("anzeige.an", w.an);

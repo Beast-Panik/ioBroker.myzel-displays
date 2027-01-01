@@ -177,7 +177,6 @@ verteiler = new Verteiler({
     },
     quellen: () => quellen.stand,
     einstellungen: id => Promise.resolve(einstellungenAus(datei.anzeige?.[id])),
-    entschluessele: t => t,
     messwerte: (id, w) => gemeldet.set(id, { ...gemeldet.get(id), ...w }),
     update: (id, n, ziel) => firmware.nachricht(id, n, ziel),
     ereignis: (id, inhalt, s) => sag(`Ereignis ${id}: ${inhalt} ${JSON.stringify(s)}`),

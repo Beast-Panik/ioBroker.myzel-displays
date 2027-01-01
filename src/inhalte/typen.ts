@@ -254,12 +254,8 @@ export interface Anzeige {
     zeitplan: string[] | null;
     wachSek: number;
     startNachSek?: number;
-    kamera?: { an: boolean; benutzer?: string; passwort?: string; drehung?: number };
     sensoren?: {
         bewegungWeckt?: boolean;
-        kamera?: boolean;
-        anwesenheitWeckt?: boolean;
-        autoHelligkeit?: boolean;
         geraeusch?: boolean;
         ble?: boolean;
         // Bluetooth-Durchreiche für Etikettendrucker; nur mit ble
@@ -401,8 +397,6 @@ export interface DisplayMesswerte {
     speicher?: number;
     bewegt?: number;
     lage?: string;
-    anwesend?: boolean;
-    raumhell?: number;
     geraeusch?: number;
     an?: boolean;
     helligkeit?: number;
