@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.30",
+        "version": "0.1.31",
         "news": {
+            "0.1.31": {
+                "en": "Home page: one menu button at the top right instead of up to three buttons, so no value is covered any more; it opens floor plan, talk and away. While there is time to leave, a ring and the remaining seconds show at the menu button; when the alarm is on, it carries a shield and the displays are locked: every touch leads to the code entry (Tab5 firmware 0.18.0)",
+                "de": "Startseite: ein Menüknopf oben rechts statt bis zu drei Knöpfen, damit kein Wert mehr verdeckt wird; er öffnet Grundriss, Sprechen und Abwesend. In der Zeit zum Gehen zeigt der Menüknopf einen Ring und die Restsekunden; ist der Alarm an, trägt er ein Schild, und die Displays sind gesperrt: Jede Berührung führt zur Codeeingabe (Tab5-Firmware 0.18.0)"
+            },
             "0.1.30": {
                 "en": "Away button on the home page for the alarm of the adapter myzel-app (from 0.9.7): a tap starts one minute to leave, a ring counts down and a second tap cancels; after that the button shows a shield and switching off needs the unlock code of the displays. The adapter checks the code, after five wrong entries it waits 30 seconds. Can be switched off for each display (Tab5 firmware 0.17.0)",
                 "de": "Abwesend-Knopf auf der Startseite für den Alarm des Adapters myzel-app (ab 0.9.7): Ein Tipp startet eine Minute zum Gehen, ein Ring zählt herunter, und ein zweiter Tipp bricht ab; danach zeigt der Knopf ein Schild, und Ausschalten braucht den Sperrcode der Displays. Den Code prüft der Adapter, nach fünf falschen Eingaben wartet er 30 Sekunden. Je Display abschaltbar (Tab5-Firmware 0.17.0)"

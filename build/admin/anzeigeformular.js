@@ -404,8 +404,8 @@ function formular(e, katalog, raster = import_einstellungen.RASTER_VORGABE, vors
     abwesendKnopf: {
       type: "checkbox",
       label: t(
-        "Abwesend-Knopf auf der Startseite (braucht den Adapter myzel-app)",
-        "Away button on the home page (needs the adapter myzel-app)"
+        "Abwesend im Men\xFC der Startseite, bei Alarm gesperrt (braucht den Adapter myzel-app)",
+        "Away in the menu of the home page, locked while armed (needs the adapter myzel-app)"
       ),
       xs: 12,
       newLine: true
