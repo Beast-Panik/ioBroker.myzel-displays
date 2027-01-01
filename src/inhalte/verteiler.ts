@@ -1,6 +1,7 @@
 import type { Protokoll } from '../basis/grenzen';
 import { type Abfalltonne, datumKurz, naechsterTermin } from '../quellen/abfall';
 import type { Geraet } from '../displays/anmeldetypen';
+import { istSprechgeraet } from '../displays/steuerung';
 import {
     type DisplayEinstellungen,
     MOND_ANSICHTEN,
@@ -277,6 +278,11 @@ export class Verteiler {
         return this.displays.get(id)?.e.anzeige;
     }
 
+    // verbundenes Gerät ohne Bildschirm
+    public sprechgeraet(id: string): boolean {
+        return istSprechgeraet(this.displays.get(id)?.ziel.geraet.modell ?? '');
+    }
+
     public verbundene(): string[] {
         return [...this.displays.keys()];
     }
@@ -446,6 +452,9 @@ export class Verteiler {
     }
 
     private async aufbau(id: string, d: Display): Promise<void> {
+        if (istSprechgeraet(d.ziel.geraet.modell)) {
+            return; // keine Seiten, keine Inhalte
+        }
         const e = d.e;
         const raster = d.ziel.geraet.raster ?? RASTER_VORGABE;
         d.quellen.clear();

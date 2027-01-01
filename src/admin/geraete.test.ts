@@ -74,7 +74,7 @@ function aufbau(danach: string, melde: 'fertig' | 'fehler' = 'fertig') {
         },
     } as unknown as ActionContext;
     const v = new Verwaltung({ namespace: 'm.0', log, betrieb: () => betrieb, taktMs: 2, updateMs: 1000 });
-    return { v, ctx, z, meldungen };
+    return { v, ctx, z, meldungen, geraet };
 }
 
 describe('Firmware im Gerätemanager', () => {
@@ -102,5 +102,14 @@ describe('Firmware im Gerätemanager', () => {
         expect(m.stateId).to.equal('m.0.displays.a.info.firmware');
         expect(m.mapping['0.12.0']).to.equal('tab5, Firmware 0.12.0, 720×1280');
         expect(karte.update?.available).to.have.property('stateId', m.stateId);
+    });
+
+    it('bietet für ein Sprechgerät nur an, was es kann', async () => {
+        const { v, geraet } = aufbau('');
+        const ids = async (): Promise<string[]> => (await v.geraete())[0].actions!.map(a => a.id);
+        expect(await ids()).to.include.members(['einrichten', 'seiten', 'bluetooth']);
+        Object.assign(geraet, { modell: 'echo', firmware: '0.1.0', breite: 1, hoehe: 1 });
+        expect(await ids()).to.deep.equal(['umbenennen', 'neustart', 'firmware', 'entfernen']);
+        expect((await v.geraete())[0].model).to.equal('Myzel Echo, Firmware 0.1.0');
     });
 });

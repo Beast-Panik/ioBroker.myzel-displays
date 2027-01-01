@@ -23,12 +23,15 @@ __export(steuerung_exports, {
   STEUERUNG: () => STEUERUNG,
   befehlAus: () => befehlAus,
   datenpunkteAus: () => datenpunkteAus,
+  datenpunkteFuer: () => datenpunkteFuer,
   durchsageAus: () => durchsageAus,
+  istSprechgeraet: () => istSprechgeraet,
   meldungAus: () => meldungAus,
   neustartText: () => neustartText
 });
 module.exports = __toCommonJS(steuerung_exports);
 const n = (de, en) => ({ de, en });
+const istSprechgeraet = (modell) => modell === "echo";
 const KANAELE = {
   anzeige: n("Anzeige", "Display"),
   radio: n("Radio", "Radio"),
@@ -215,6 +218,26 @@ const MESSWERTE = {
     write: false
   }
 };
+const SPRECHGERAET = [
+  "anzeige.neustart",
+  "messwerte.rssi",
+  "messwerte.laufzeit",
+  "messwerte.speicher",
+  "info.neustart",
+  "update.stand",
+  "update.fortschritt"
+];
+function datenpunkteFuer(modell) {
+  const alle = Object.entries({ ...STEUERUNG, ...MESSWERTE });
+  if (!istSprechgeraet(modell)) {
+    return { kanaele: Object.entries(KANAELE), punkte: alle };
+  }
+  const punkte = alle.filter(([name]) => SPRECHGERAET.includes(name));
+  return {
+    kanaele: Object.entries(KANAELE).filter(([k]) => punkte.some(([name]) => name.startsWith(`${k}.`))),
+    punkte
+  };
+}
 function befehlAus(name, val) {
   const zahl = typeof val === "number" ? val : typeof val === "string" && val.trim() !== "" ? Number(val) : NaN;
   const ganz = (min, max) => Number.isFinite(zahl) ? Math.max(min, Math.min(max, Math.round(zahl))) : void 0;
@@ -367,7 +390,9 @@ function datenpunkteAus(w) {
   STEUERUNG,
   befehlAus,
   datenpunkteAus,
+  datenpunkteFuer,
   durchsageAus,
+  istSprechgeraet,
   meldungAus,
   neustartText
 });

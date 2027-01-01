@@ -7,6 +7,9 @@ type Common = ioBroker.StateCommon;
 
 const n = (de: string, en: string): ioBroker.StringOrTranslated => ({ de, en });
 
+// Myzel Echo: nur Taste, Mikrofon und Lautsprecher (KONZEPT-DISPLAYS.md 20)
+export const istSprechgeraet = (modell: string): boolean => modell === 'echo';
+
 export const KANAELE: Record<string, ioBroker.StringOrTranslated> = {
     anzeige: n('Anzeige', 'Display'),
     radio: n('Radio', 'Radio'),
@@ -195,6 +198,32 @@ export const MESSWERTE: Record<string, Common> = {
         write: false,
     },
 };
+
+const SPRECHGERAET = [
+    'anzeige.neustart',
+    'messwerte.rssi',
+    'messwerte.laufzeit',
+    'messwerte.speicher',
+    'info.neustart',
+    'update.stand',
+    'update.fortschritt',
+];
+
+// Kanäle und Datenpunkte, die zu einem Modell gehören
+export function datenpunkteFuer(modell: string): {
+    kanaele: [string, ioBroker.StringOrTranslated][];
+    punkte: [string, Common][];
+} {
+    const alle = Object.entries({ ...STEUERUNG, ...MESSWERTE });
+    if (!istSprechgeraet(modell)) {
+        return { kanaele: Object.entries(KANAELE), punkte: alle };
+    }
+    const punkte = alle.filter(([name]) => SPRECHGERAET.includes(name));
+    return {
+        kanaele: Object.entries(KANAELE).filter(([k]) => punkte.some(([name]) => name.startsWith(`${k}.`))),
+        punkte,
+    };
+}
 
 // Geschriebener Datenpunkt (ack=false) in einen Befehl; undefined, wenn der Wert unbrauchbar ist
 export function befehlAus(name: string, val: ioBroker.StateValue): Omit<Befehl, 't' | 'n'> | undefined {

@@ -1,6 +1,6 @@
 import type { Sperrstand } from '../inhalte/sperre';
 import type { Geraet } from './anmeldetypen';
-import { KANAELE, MESSWERTE, STEUERUNG } from './steuerung';
+import { datenpunkteFuer, istSprechgeraet } from './steuerung';
 
 export interface DisplayDaten {
     zugangHash: string;
@@ -186,12 +186,13 @@ export class IoBrokerAblage implements Displayablage {
             },
             native: anzeige === undefined ? daten : { ...daten, anzeige },
         });
-        await this.steuerungAnlegen(id);
+        await this.steuerungAnlegen(id, daten.geraet.modell);
         await this.geraetSchreiben(id, daten.geraet);
     }
 
     // Auch für Displays, die vor diesen Datenpunkten gekoppelt wurden oder denen Objekte fehlen
-    public async steuerungAnlegen(id: string): Promise<void> {
+    public async steuerungAnlegen(id: string, modell: string): Promise<void> {
+        const { kanaele, punkte } = datenpunkteFuer(modell);
         await this.adapter.setObjectNotExistsAsync(`displays.${id}.info`, {
             type: 'channel',
             common: { name: { de: 'Angaben', en: 'Information' } },
@@ -200,7 +201,7 @@ export class IoBrokerAblage implements Displayablage {
         for (const [name, common] of Object.entries(DATENPUNKTE)) {
             await this.adapter.setObjectNotExistsAsync(pfad(id, name), { type: 'state', common, native: {} });
         }
-        for (const [kanal, name] of Object.entries(KANAELE)) {
+        for (const [kanal, name] of kanaele) {
             await this.adapter.setObjectNotExistsAsync(`displays.${id}.${kanal}`, {
                 type: 'channel',
                 common: { name },
@@ -214,7 +215,7 @@ export class IoBrokerAblage implements Displayablage {
                 await this.adapter.delObjectAsync(alt);
             }
         }
-        for (const [name, common] of Object.entries({ ...STEUERUNG, ...MESSWERTE })) {
+        for (const [name, common] of punkte) {
             await this.adapter.setObjectNotExistsAsync(`displays.${id}.${name}`, { type: 'state', common, native: {} });
         }
     }
@@ -339,6 +340,10 @@ export class IoBrokerAblage implements Displayablage {
     private async geraetSchreiben(id: string, g: DisplayDaten['geraet']): Promise<void> {
         await this.adapter.setStateAsync(pfad(id, 'modell'), g.modell, true);
         await this.adapter.setStateAsync(pfad(id, 'firmware'), g.firmware, true);
-        await this.adapter.setStateAsync(pfad(id, 'aufloesung'), `${g.breite}x${g.hoehe}`, true);
+        await this.adapter.setStateAsync(
+            pfad(id, 'aufloesung'),
+            istSprechgeraet(g.modell) ? '' : `${g.breite}x${g.hoehe}`,
+            true,
+        );
     }
 }

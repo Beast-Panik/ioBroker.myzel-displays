@@ -23,6 +23,7 @@ __export(verteiler_exports, {
 });
 module.exports = __toCommonJS(verteiler_exports);
 var import_abfall = require("../quellen/abfall");
+var import_steuerung = require("../displays/steuerung");
 var import_einstellungen = require("./einstellungen");
 var import_format = require("./format");
 var import_grundriss = require("./grundriss");
@@ -170,6 +171,11 @@ class Verteiler {
   anzeige(id) {
     var _a;
     return (_a = this.displays.get(id)) == null ? void 0 : _a.e.anzeige;
+  }
+  // verbundenes Gerät ohne Bildschirm
+  sprechgeraet(id) {
+    var _a, _b;
+    return (0, import_steuerung.istSprechgeraet)((_b = (_a = this.displays.get(id)) == null ? void 0 : _a.ziel.geraet.modell) != null ? _b : "");
   }
   verbundene() {
     return [...this.displays.keys()];
@@ -332,6 +338,9 @@ class Verteiler {
   }
   async aufbau(id, d) {
     var _a;
+    if ((0, import_steuerung.istSprechgeraet)(d.ziel.geraet.modell)) {
+      return;
+    }
     const e = d.e;
     const raster = (_a = d.ziel.geraet.raster) != null ? _a : import_einstellungen.RASTER_VORGABE;
     d.quellen.clear();

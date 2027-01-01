@@ -23,6 +23,7 @@ __export(sprechen_exports, {
   Sprechen: () => Sprechen
 });
 module.exports = __toCommonJS(sprechen_exports);
+var import_steuerung = require("../displays/steuerung");
 var import_abbild = require("../firmware/abbild");
 const AB_FIRMWARE = "0.16.0";
 const HOECHST_MS = 6e4;
@@ -36,8 +37,8 @@ class Sprechen {
   da = /* @__PURE__ */ new Set();
   namen = /* @__PURE__ */ new Map();
   laufend;
-  async angemeldet(id, firmware) {
-    if ((0, import_abbild.vergleicheVersion)(firmware, AB_FIRMWARE) >= 0) {
+  async angemeldet(id, g) {
+    if ((0, import_steuerung.istSprechgeraet)(g.modell) || (0, import_abbild.vergleicheVersion)(g.firmware, AB_FIRMWARE) >= 0) {
       this.da.add(id);
     } else {
       this.da.delete(id);

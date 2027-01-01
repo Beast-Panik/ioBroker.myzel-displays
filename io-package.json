@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.28",
+        "version": "0.1.29",
         "news": {
+            "0.1.29": {
+                "en": "New device: Myzel Echo, a small talk device without a screen based on the M5Stack ATOM Echo. Hold the button to talk to all displays, and it plays what the others say. It has its own card with rename, restart, firmware update and remove; its firmware 0.1.0 comes with the adapter",
+                "de": "Neues Gerät: Myzel Echo, ein kleines Sprechgerät ohne Bildschirm auf Basis des M5Stack ATOM Echo. Taste halten und zu allen Displays sprechen, und es gibt wieder, was die anderen sagen. Es hat eine eigene Karte mit Umbenennen, Neustart, Firmware-Update und Entfernen; seine Firmware 0.1.0 kommt mit dem Adapter"
+            },
             "0.1.28": {
                 "en": "Talk (intercom) between displays: hold the button and speak, either to all rooms or to the rooms chosen on the floor plan; the other displays show in large letters who is speaking, turn on if they are dark and are quieter at night. The sound only travels through ioBroker and is not stored, the microphone is on only while the button is held, locked displays listen but cannot talk. New page content “Talk”, button on the home page (Tab5 firmware 0.16.0)",
                 "de": "Sprechen (Durchruf) zwischen den Displays: Taste halten und sprechen, an alle Räume oder an die im Grundriss gewählten; die anderen Displays zeigen groß, wer spricht, gehen dafür an, wenn sie dunkel sind, und sind nachts leiser. Der Ton läuft nur über ioBroker und wird nicht gespeichert, das Mikrofon ist nur an, solange die Taste gehalten wird, gesperrte Displays hören zu, können aber nicht sprechen. Neuer Seiteninhalt „Sprechen“, Knopf auf der Startseite (Tab5-Firmware 0.16.0)"

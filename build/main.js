@@ -175,7 +175,8 @@ class MyzelDisplays extends utils.Adapter {
     const ablage = new import_ablage.IoBrokerAblage(this);
     const adressen = () => this.config.adressen.length > 0 ? this.config.adressen : (0, import_heimnetz.automatischeAdressen)(this.config.port);
     for (const id of await ablage.alle()) {
-      await ablage.steuerungAnlegen(id);
+      const stand0 = await ablage.stand(id);
+      await ablage.steuerungAnlegen(id, stand0.art === "da" ? stand0.daten.geraet.modell : "");
       await ablage.schreibe(id, { online: false });
       const stand = (_a = await this.getStateAsync(`displays.${id}.update.stand`)) == null ? void 0 : _a.val;
       if (typeof stand === "string" && /^(lädt|angeboten)/.test(stand)) {
@@ -288,7 +289,8 @@ class MyzelDisplays extends utils.Adapter {
       log: this.log,
       lade: () => ablage.sperrstand(),
       speichere: (stand) => ablage.setzeSperrstand(stand),
-      displays: () => ablage.alle(),
+      // Ein Sprechgerät hat nichts zu sperren; sprechen kann es bei Sperre trotzdem nicht
+      displays: async () => (await ablage.alle()).filter((id) => !verteiler.sprechgeraet(id)),
       sende: (id, n) => verteiler.sende(id, n),
       zeige: (id, gesperrt) => void this.setStateAsync(`displays.${id}.anzeige.gesperrt`, gesperrt, true),
       zeigeAlle: (gesperrt) => void this.setStateAsync("sperre.alle", gesperrt, true),
@@ -332,7 +334,7 @@ class MyzelDisplays extends utils.Adapter {
       beobachter: {
         angemeldet: (id, ziel) => {
           firmware.angemeldet(id, ziel);
-          void verteiler.angemeldet(id, ziel).then(() => sperre.angemeldet(id)).then(() => sprechen.angemeldet(id, ziel.geraet.firmware)).then(() => quellen.tafelnJetzt()).catch((e) => this.log.warn(`Display ${id}: Aufbau nicht gesendet: ${e.message}`));
+          void verteiler.angemeldet(id, ziel).then(() => verteiler.sprechgeraet(id) ? void 0 : sperre.angemeldet(id)).then(() => sprechen.angemeldet(id, ziel.geraet)).then(() => quellen.tafelnJetzt()).catch((e) => this.log.warn(`Display ${id}: Aufbau nicht gesendet: ${e.message}`));
         },
         nachricht: (id, n) => verteiler.nachricht(id, n),
         getrennt: (id, ziel) => {

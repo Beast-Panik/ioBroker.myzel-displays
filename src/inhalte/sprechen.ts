@@ -1,11 +1,13 @@
 import type { Protokoll } from '../basis/grenzen';
+import type { Geraet } from '../displays/anmeldetypen';
+import { istSprechgeraet } from '../displays/steuerung';
 import { vergleicheVersion } from '../firmware/abbild';
 import type { SprechenVomDisplay } from './typen';
 
 // Sprechen von Display zu Display (KONZEPT-DISPLAYS.md 19). Der Adapter reicht den Ton nur weiter: Er speichert nichts und
 // kann kein Mikrofon einschalten. Es spricht immer nur ein Display, die anderen warten.
 
-// Ältere Firmware kennt die Nachrichten nicht
+// Ältere Firmware der Displays kennt die Nachrichten nicht
 const AB_FIRMWARE = '0.16.0';
 const HOECHST_MS = 60_000;
 const STILLE_MS = 3_000;
@@ -41,8 +43,8 @@ export class Sprechen {
 
     public constructor(private readonly o: SprechenOptionen) {}
 
-    public async angemeldet(id: string, firmware: string): Promise<void> {
-        if (vergleicheVersion(firmware, AB_FIRMWARE) >= 0) {
+    public async angemeldet(id: string, g: Pick<Geraet, 'modell' | 'firmware'>): Promise<void> {
+        if (istSprechgeraet(g.modell) || vergleicheVersion(g.firmware, AB_FIRMWARE) >= 0) {
             this.da.add(id);
         } else {
             this.da.delete(id);

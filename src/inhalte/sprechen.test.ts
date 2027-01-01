@@ -33,13 +33,14 @@ function aufbau(z = { gesperrt: false }, fristen = {}) {
     const staende = (): string[] => gesendet.splice(0).map(([id, n]) => `${id}:${String(n.stand ?? n.t)}`);
     return { s, von, gesendet, staende };
 }
+const tab5 = (firmware: string): { modell: string; firmware: string } => ({ modell: 'tab5', firmware });
 const warte = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms));
 
 describe('Sprechen', () => {
     it('reicht den Ton an alle anderen Displays weiter', async () => {
         const { s, von, gesendet, staende } = aufbau();
         for (const x of ['a', 'b', 'c']) {
-            await s.angemeldet(`tab5-${x}00000`, x === 'c' ? '0.15.0' : '0.16.0');
+            await s.angemeldet(`tab5-${x}00000`, tab5(x === 'c' ? '0.15.0' : '0.16.0'));
         }
         const bereit = gesendet.at(-1)![1];
         expect((bereit.displays as { da: boolean }[]).map(d => d.da)).to.deep.equal([true, true, false]);
@@ -52,9 +53,18 @@ describe('Sprechen', () => {
         expect(staende()).to.deep.equal(['b:start', 'a:frei', 'b:sprechTon', 'b:ende']);
     });
 
+    it('lässt ein Sprechgerät mit eigener Versionszählung mitsprechen', async () => {
+        const { s, von, staende } = aufbau();
+        await s.angemeldet('tab5-a00000', tab5('0.16.0'));
+        await s.angemeldet('tab5-b00000', { modell: 'echo', firmware: '0.1.0' });
+        staende();
+        von('b', { t: 'sprechStart', n: 1 });
+        expect(staende()).to.deep.equal(['a:start', 'b:frei']);
+    });
+
     it('kennt den Raum eines Displays und die Nacht', async () => {
         const { s, gesendet } = aufbau();
-        await s.angemeldet('tab5-a00000', '0.16.0');
+        await s.angemeldet('tab5-a00000', tab5('0.16.0'));
         const displays = gesendet.at(-1)![1].displays as { raum?: string }[];
         expect(displays.map(d => d.raum)).to.deep.equal(['r0', undefined, undefined]);
         const r = (id: string, name: string): Plan['raeume'][0] => ({ id, name, umriss: [], mitte: [0, 0] });
@@ -91,7 +101,7 @@ describe('Sprechen', () => {
         const z = { gesperrt: false };
         const { s, von, gesendet, staende } = aufbau(z);
         for (const x of ['a', 'b', 'c']) {
-            await s.angemeldet(`tab5-${x}00000`, '0.16.0');
+            await s.angemeldet(`tab5-${x}00000`, tab5('0.16.0'));
         }
         staende();
         von('a', { t: 'sprechStart', n: 1, an: ['tab5-c00000'] });
@@ -109,8 +119,8 @@ describe('Sprechen', () => {
 
     it('beendet ohne Ton, nach der Höchstdauer und wenn der Sprecher verschwindet', async () => {
         const { s, von, staende } = aufbau(undefined, { stilleMs: 40, hoechstMs: 90 });
-        await s.angemeldet('tab5-a00000', '0.16.0');
-        await s.angemeldet('tab5-b00000', '0.16.0');
+        await s.angemeldet('tab5-a00000', tab5('0.16.0'));
+        await s.angemeldet('tab5-b00000', tab5('0.16.0'));
         staende();
         von('a', { t: 'sprechStart', n: 1 });
         await warte(60);

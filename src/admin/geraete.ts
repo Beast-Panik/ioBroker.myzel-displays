@@ -17,6 +17,7 @@ import type { Kopplung, Kopplungsanfrage } from '../displays/anmeldetypen';
 import type { Codeanfrage, Codekopplung } from '../displays/codekopplung';
 import type { Dienst } from '../displays/dienst';
 import { schluesselText } from '../displays/kopplungsschluessel';
+import { istSprechgeraet } from '../displays/steuerung';
 import { leseAbbild, vergleicheVersion } from '../firmware/abbild';
 import { type Mitgeliefert, neuereFuer } from '../firmware/mitgeliefert';
 import type { Firmwareverteilung } from '../firmware/verteilung';
@@ -186,6 +187,9 @@ const T = {
     ausOrdner: { en: 'File from the folder firmware (tests)', de: 'Datei aus dem Ordner firmware (Tests)' },
 } satisfies Record<string, Text>;
 
+const MIKROFON = `data:image/svg+xml;base64,${Buffer.from(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+).toString('base64')}`;
 const MONITOR = `data:image/svg+xml;base64,${Buffer.from(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
 ).toString('base64')}`;
@@ -229,7 +233,12 @@ const BLUETOOTH = `data:image/svg+xml;base64,${Buffer.from(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>',
 ).toString('base64')}`;
 const SUCHDAUER = [30, 60, 120];
-const beschreibe = (g: DisplayDaten['geraet']): string => `${g.modell}, Firmware ${g.firmware}, ${g.breite}×${g.hoehe}`;
+const beschreibe = (g: DisplayDaten['geraet']): string =>
+    istSprechgeraet(g.modell)
+        ? `Myzel Echo, Firmware ${g.firmware}`
+        : `${g.modell}, Firmware ${g.firmware}, ${g.breite}×${g.hoehe}`;
+// Ohne Bildschirm gibt es nichts einzurichten, keine Seiten und kein Bluetooth
+const SPRECHGERAET_AKTIONEN = ['umbenennen', 'neustart', 'firmware', 'entfernen'];
 
 /** Abläufe des Gerätemanagers, ohne ioBroker testbar. */
 export class Verwaltung {
@@ -375,13 +384,97 @@ export class Verwaltung {
         });
     }
 
+    // Geräte mit Bildschirm außer diesem
+    private async andereDisplays(ablage: Displayablage, id: string): Promise<string[]> {
+        const liste: string[] = [];
+        for (const x of await ablage.alle()) {
+            const stand = x === id ? undefined : await ablage.stand(x);
+            if (stand && !(stand.art === 'da' && istSprechgeraet(stand.daten.geraet.modell))) {
+                liste.push(x);
+            }
+        }
+        return liste;
+    }
+
     private eintrag(id: string, daten: DisplayDaten, name: string, update?: string): DeviceInfo<string> {
         const firmware = `${this.o.namespace}.displays.${id}.info.firmware`;
+        const sprechgeraet = istSprechgeraet(daten.geraet.modell);
+        const aktionen: NonNullable<DeviceInfo<string>['actions']> = [
+            {
+                id: 'einrichten',
+                icon: 'settings',
+                description: T.einrichten,
+                handler: (geraet, ctx) => this.einrichten(geraet, ctx),
+            },
+            {
+                id: 'umbenennen',
+                icon: 'rename',
+                description: T.umbenennen,
+                handler: (geraet, ctx) => this.umbenennen(geraet, ctx),
+            },
+            {
+                id: 'uebernehmen',
+                icon: KOPIEREN,
+                description: T.uebernehmen,
+                handler: (geraet, ctx) => this.uebernehmen(geraet, ctx),
+            },
+            {
+                id: 'seiten',
+                icon: SEITEN,
+                description: T.seiten,
+                handler: (geraet, ctx) => this.seiten(geraet, ctx),
+            },
+            {
+                id: 'neustart',
+                icon: 'refresh',
+                description: T.neustart,
+                handler: (geraet, ctx) => this.neustart(geraet, ctx),
+            },
+            {
+                id: 'bluetooth',
+                icon: BLUETOOTH,
+                description: T.bluetooth,
+                handler: (geraet, ctx) => this.bluetooth(geraet, ctx),
+            },
+            {
+                id: 'firmware',
+                icon: 'update',
+                // mit Update in Signalfarbe und mit beiden Versionen im Hinweis, sonst wie die anderen Knöpfe
+                ...(update
+                    ? {
+                          description: {
+                              de: `Firmware aktualisieren: ${daten.geraet.firmware} → ${update}`,
+                              en: `Update firmware: ${daten.geraet.firmware} → ${update}`,
+                          },
+                          color: '#ffffff',
+                          backgroundColor: FARBE.update,
+                          // ältere Admins (8.0) werten backgroundColor nicht aus, style aber als sx des Knopfs
+                          style: {
+                              backgroundColor: FARBE.update,
+                              color: '#ffffff',
+                              '&:hover': { backgroundColor: '#e65100' },
+                          },
+                      }
+                    : {
+                          description: {
+                              de: `Firmware ${daten.geraet.firmware}, aktuell`,
+                              en: `Firmware ${daten.geraet.firmware}, up to date`,
+                          },
+                      }),
+                handler: (geraet, ctx) => this.firmware(geraet, ctx),
+            },
+            {
+                id: 'entfernen',
+                icon: 'delete',
+                description: T.entfernen,
+                handler: (geraet, ctx) => this.entferne(geraet, ctx),
+            },
+        ];
         return {
             id,
             identifier: id,
             name,
-            icon: MONITOR,
+            icon: sprechgeraet ? MIKROFON : MONITOR,
             // Am Datenpunkt der Firmware, damit die offene Liste nach einem Update nicht die alte Version zeigt
             model: update
                 ? {
@@ -412,77 +505,7 @@ export class Verwaltung {
                     ],
                 },
             ],
-            actions: [
-                {
-                    id: 'einrichten',
-                    icon: 'settings',
-                    description: T.einrichten,
-                    handler: (geraet, ctx) => this.einrichten(geraet, ctx),
-                },
-                {
-                    id: 'umbenennen',
-                    icon: 'rename',
-                    description: T.umbenennen,
-                    handler: (geraet, ctx) => this.umbenennen(geraet, ctx),
-                },
-                {
-                    id: 'uebernehmen',
-                    icon: KOPIEREN,
-                    description: T.uebernehmen,
-                    handler: (geraet, ctx) => this.uebernehmen(geraet, ctx),
-                },
-                {
-                    id: 'seiten',
-                    icon: SEITEN,
-                    description: T.seiten,
-                    handler: (geraet, ctx) => this.seiten(geraet, ctx),
-                },
-                {
-                    id: 'neustart',
-                    icon: 'refresh',
-                    description: T.neustart,
-                    handler: (geraet, ctx) => this.neustart(geraet, ctx),
-                },
-                {
-                    id: 'bluetooth',
-                    icon: BLUETOOTH,
-                    description: T.bluetooth,
-                    handler: (geraet, ctx) => this.bluetooth(geraet, ctx),
-                },
-                {
-                    id: 'firmware',
-                    icon: 'update',
-                    // mit Update in Signalfarbe und mit beiden Versionen im Hinweis, sonst wie die anderen Knöpfe
-                    ...(update
-                        ? {
-                              description: {
-                                  de: `Firmware aktualisieren: ${daten.geraet.firmware} → ${update}`,
-                                  en: `Update firmware: ${daten.geraet.firmware} → ${update}`,
-                              },
-                              color: '#ffffff',
-                              backgroundColor: FARBE.update,
-                              // ältere Admins (8.0) werten backgroundColor nicht aus, style aber als sx des Knopfs
-                              style: {
-                                  backgroundColor: FARBE.update,
-                                  color: '#ffffff',
-                                  '&:hover': { backgroundColor: '#e65100' },
-                              },
-                          }
-                        : {
-                              description: {
-                                  de: `Firmware ${daten.geraet.firmware}, aktuell`,
-                                  en: `Firmware ${daten.geraet.firmware}, up to date`,
-                              },
-                          }),
-                    handler: (geraet, ctx) => this.firmware(geraet, ctx),
-                },
-                {
-                    id: 'entfernen',
-                    icon: 'delete',
-                    description: T.entfernen,
-                    handler: (geraet, ctx) => this.entferne(geraet, ctx),
-                },
-            ],
+            actions: aktionen.filter(a => !sprechgeraet || SPRECHGERAET_AKTIONEN.includes(a.id)),
         };
     }
 
@@ -567,7 +590,7 @@ export class Verwaltung {
             if (!b.ablage.anzeige || !b.ablage.setzeAnzeige) {
                 return KEINE_AENDERUNG;
             }
-            const andere = (await b.ablage.alle()).filter(x => x !== id);
+            const andere = await this.andereDisplays(b.ablage, id);
             if (andere.length === 0) {
                 await ctx.showMessage(T.keinAnderes);
                 return KEINE_AENDERUNG;
@@ -612,7 +635,7 @@ export class Verwaltung {
             const e = einstellungenAus(await a.anzeige(id));
             const seiten = seitenVon(e).filter(s => s.kacheln > 0);
             const vorlagen = vorlagenAus(await a.vorlagen());
-            const andere = (await a.alle()).filter(x => x !== id);
+            const andere = await this.andereDisplays(a, id);
             const benannt = await Promise.all(
                 andere.map(async x => {
                     const n = a.name ? await a.name(x) : x;

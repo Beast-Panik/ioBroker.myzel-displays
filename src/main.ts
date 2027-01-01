@@ -179,7 +179,8 @@ class MyzelDisplays extends utils.Adapter {
             this.config.adressen.length > 0 ? this.config.adressen : automatischeAdressen(this.config.port);
         // Nach einem Neustart des Adapters ist kein Display verbunden, bis es sich wieder meldet
         for (const id of await ablage.alle()) {
-            await ablage.steuerungAnlegen(id);
+            const stand0 = await ablage.stand(id);
+            await ablage.steuerungAnlegen(id, stand0.art === 'da' ? stand0.daten.geraet.modell : '');
             await ablage.schreibe(id, { online: false });
             // Ein Update übersteht den Neustart des Adapters nicht; sein Stand bliebe sonst für immer auf „lädt“
             const stand = (await this.getStateAsync(`displays.${id}.update.stand`))?.val;
@@ -275,7 +276,8 @@ class MyzelDisplays extends utils.Adapter {
             log: this.log,
             lade: () => ablage.sperrstand(),
             speichere: stand => ablage.setzeSperrstand(stand),
-            displays: () => ablage.alle(),
+            // Ein Sprechgerät hat nichts zu sperren; sprechen kann es bei Sperre trotzdem nicht
+            displays: async () => (await ablage.alle()).filter(id => !verteiler.sprechgeraet(id)),
             sende: (id, n) => verteiler.sende(id, n),
             zeige: (id, gesperrt) => void this.setStateAsync(`displays.${id}.anzeige.gesperrt`, gesperrt, true),
             zeigeAlle: gesperrt => void this.setStateAsync('sperre.alle', gesperrt, true),
@@ -323,8 +325,8 @@ class MyzelDisplays extends utils.Adapter {
                     firmware.angemeldet(id, ziel);
                     void verteiler
                         .angemeldet(id, ziel)
-                        .then(() => sperre.angemeldet(id))
-                        .then(() => sprechen.angemeldet(id, ziel.geraet.firmware))
+                        .then(() => (verteiler.sprechgeraet(id) ? undefined : sperre.angemeldet(id)))
+                        .then(() => sprechen.angemeldet(id, ziel.geraet))
                         .then(() => quellen.tafelnJetzt())
                         .catch((e: Error) => this.log.warn(`Display ${id}: Aufbau nicht gesendet: ${e.message}`));
                 },

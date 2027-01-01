@@ -145,11 +145,12 @@ class IoBrokerAblage {
       },
       native: anzeige === void 0 ? daten : { ...daten, anzeige }
     });
-    await this.steuerungAnlegen(id);
+    await this.steuerungAnlegen(id, daten.geraet.modell);
     await this.geraetSchreiben(id, daten.geraet);
   }
   // Auch für Displays, die vor diesen Datenpunkten gekoppelt wurden oder denen Objekte fehlen
-  async steuerungAnlegen(id) {
+  async steuerungAnlegen(id, modell) {
+    const { kanaele, punkte } = (0, import_steuerung.datenpunkteFuer)(modell);
     await this.adapter.setObjectNotExistsAsync(`displays.${id}.info`, {
       type: "channel",
       common: { name: { de: "Angaben", en: "Information" } },
@@ -158,7 +159,7 @@ class IoBrokerAblage {
     for (const [name, common] of Object.entries(DATENPUNKTE)) {
       await this.adapter.setObjectNotExistsAsync(pfad(id, name), { type: "state", common, native: {} });
     }
-    for (const [kanal, name] of Object.entries(import_steuerung.KANAELE)) {
+    for (const [kanal, name] of kanaele) {
       await this.adapter.setObjectNotExistsAsync(`displays.${id}.${kanal}`, {
         type: "channel",
         common: { name },
@@ -171,7 +172,7 @@ class IoBrokerAblage {
         await this.adapter.delObjectAsync(alt);
       }
     }
-    for (const [name, common] of Object.entries({ ...import_steuerung.STEUERUNG, ...import_steuerung.MESSWERTE })) {
+    for (const [name, common] of punkte) {
       await this.adapter.setObjectNotExistsAsync(`displays.${id}.${name}`, { type: "state", common, native: {} });
     }
   }
@@ -285,7 +286,11 @@ class IoBrokerAblage {
   async geraetSchreiben(id, g) {
     await this.adapter.setStateAsync(pfad(id, "modell"), g.modell, true);
     await this.adapter.setStateAsync(pfad(id, "firmware"), g.firmware, true);
-    await this.adapter.setStateAsync(pfad(id, "aufloesung"), `${g.breite}x${g.hoehe}`, true);
+    await this.adapter.setStateAsync(
+      pfad(id, "aufloesung"),
+      (0, import_steuerung.istSprechgeraet)(g.modell) ? "" : `${g.breite}x${g.hoehe}`,
+      true
+    );
   }
 }
 // Annotate the CommonJS export names for ESM import in node:
