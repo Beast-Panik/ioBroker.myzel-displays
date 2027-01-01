@@ -160,12 +160,12 @@ const feld = (r: Rechteck): number[] => [cm(r.x), cm(r.y), cm(r.b), cm(r.h)];
 export const raumId = (raum: number): string => `r${raum}`;
 export const geraetId = (raum: number, geraet: number): string => `r${raum}g${geraet}`;
 
-// Inhalt für das Display, schon gedreht, in Zentimetern
+// Inhalt für das Display, schon gedreht, in Zentimetern; sprechen zeigt denselben Plan
 export function grundrissInhalt(plan: Plan, q: Quelle): Grundriss {
     const p = gedreht(plan, q.tafel);
     return {
-        art: 'grundriss',
-        titel: (q.titel || 'Grundriss').slice(0, 40),
+        art: q.art === 'sprechen' ? 'sprechen' : 'grundriss',
+        titel: (q.titel || (q.art === 'sprechen' ? 'Sprechen' : 'Grundriss')).slice(0, 40),
         breite: cm(p.breite),
         hoehe: cm(p.hoehe),
         aussen: flach(p.aussen),
@@ -319,6 +319,13 @@ export function raumPassend(raum: { id: string; name: string }, namen: string[])
             return s.length >= 3 && r.some(x => x.length >= 3 && (s.startsWith(x) || x.startsWith(s)));
         })
     );
+}
+
+// Kennung des Raums, in dem ein Display steht: Sein Name ist der des Raums („Bad“ passt auch zu „Badezimmer“)
+export function raumVon(plan: Plan | undefined, name: string): string | undefined {
+    const gleich = (plan?.raeume ?? []).findIndex(r => schlicht(r.name) === schlicht(name));
+    const i = gleich >= 0 ? gleich : (plan?.raeume ?? []).findIndex(r => raumPassend(r, [name]) !== undefined);
+    return i >= 0 ? raumId(i) : undefined;
 }
 
 const REIHENFOLGE: Record<RaumArt, number> = { messwerte: 0, thermostat: 1, licht: 2, rollladen: 3, schalter: 4 };

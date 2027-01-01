@@ -57,6 +57,15 @@
         },
         {
             "$ref": "#/$defs/sperre"
+        },
+        {
+            "$ref": "#/$defs/sprechStart"
+        },
+        {
+            "$ref": "#/$defs/sprechTon"
+        },
+        {
+            "$ref": "#/$defs/sprechEnde"
         }
     ],
     "$defs": {
@@ -896,6 +905,68 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 2147483647
+                }
+            }
+        },
+        "sprechStart": {
+            "description": "Taste zum Sprechen gedrückt; der Adapter antwortet mit sprechen (frei oder besetzt)",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "n"],
+            "properties": {
+                "t": {
+                    "const": "sprechStart"
+                },
+                "n": {
+                    "$ref": "gemeinsam.schema.json#/$defs/nummer"
+                },
+                "an": {
+                    "description": "Empfänger, fehlt = alle anderen",
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "items": {
+                        "$ref": "gemeinsam.schema.json#/$defs/displayId"
+                    }
+                }
+            }
+        },
+        "sprechTon": {
+            "description": "100 ms Ton: Anfangswert (2 Byte, klein zuerst), Schrittweite, 0, danach 1600 Werte IMA-ADPCM (16 kHz, mono), Base64url",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "n", "i", "d"],
+            "properties": {
+                "t": {
+                    "const": "sprechTon"
+                },
+                "n": {
+                    "$ref": "gemeinsam.schema.json#/$defs/nummer"
+                },
+                "i": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                },
+                "d": {
+                    "type": "string",
+                    "minLength": 1072,
+                    "maxLength": 1072,
+                    "pattern": "^[A-Za-z0-9_-]*$"
+                }
+            }
+        },
+        "sprechEnde": {
+            "description": "Taste losgelassen",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "n"],
+            "properties": {
+                "t": {
+                    "const": "sprechEnde"
+                },
+                "n": {
+                    "$ref": "gemeinsam.schema.json#/$defs/nummer"
                 }
             }
         }

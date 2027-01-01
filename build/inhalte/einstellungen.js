@@ -31,6 +31,7 @@ __export(einstellungen_exports, {
   halbstunden: () => halbstunden,
   leereQuelle: () => leereQuelle,
   mitHelligkeit: () => mitHelligkeit,
+  nachts: () => nachts,
   quelleAus: () => quelleAus,
   vorgabe: () => vorgabe,
   wochenplan: () => wochenplan
@@ -51,7 +52,8 @@ const ARTEN = [
   "rollladen",
   "nachrichten",
   "abfall",
-  "grundriss"
+  "grundriss",
+  "sprechen"
 ];
 const ZEILEN = 3;
 const SONNEN_ANSICHTEN = ["zeiten", "kurve", "ring"];
@@ -201,6 +203,12 @@ function wochenplan(a) {
   const wochenende = halbstunden(a.wochenendeVon, a.wochenendeBis);
   return [werktag, werktag, werktag, werktag, werktag, wochenende, wochenende];
 }
+function nachts(a, jetzt) {
+  var _a;
+  const plan = (_a = wochenplan(a)) != null ? _a : Array(7).fill(halbstunden("07:00", "22:00"));
+  const bits = BigInt(`0x${plan[(jetzt.getDay() + 6) % 7]}`);
+  return (bits >> BigInt(jetzt.getHours() * 2 + Math.floor(jetzt.getMinutes() / 30)) & 1n) === 0n;
+}
 function datenpunkteVon(q) {
   switch (q.art) {
     case "messwerte":
@@ -249,6 +257,7 @@ function mitHelligkeit(gespeichert, werte) {
   halbstunden,
   leereQuelle,
   mitHelligkeit,
+  nachts,
   quelleAus,
   vorgabe,
   wochenplan

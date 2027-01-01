@@ -44,7 +44,8 @@ const ART_NAMEN = {
   rollladen: t("Rollladen", "Shutter"),
   nachrichten: t("Nachrichten (RSS)", "News (RSS)"),
   abfall: t("Abfallkalender", "Waste calendar"),
-  grundriss: t("Grundriss", "Floor plan")
+  grundriss: t("Grundriss", "Floor plan"),
+  sprechen: t("Sprechen (Durchruf)", "Talk (intercom)")
 };
 const DREHUNG_NAMEN = {
   0: t("wie im Plan (0\xB0)", "as in the plan (0\xB0)"),
@@ -52,7 +53,7 @@ const DREHUNG_NAMEN = {
   180: t("auf den Kopf (180\xB0)", "upside down (180\xB0)"),
   270: t("90\xB0 nach links", "90\xB0 counterclockwise")
 };
-const NUR_KACHEL = ["thermostat", "rollladen", "nachrichten", "grundriss"];
+const NUR_KACHEL = ["thermostat", "rollladen", "nachrichten", "grundriss", "sprechen"];
 const NUR_START = ["mond"];
 const SONNEN_NAMEN = {
   zeiten: t("Auf- und Untergang", "Sunrise and sunset"),
@@ -457,7 +458,7 @@ function formular(e, katalog, raster = import_einstellungen.RASTER_VORGABE, vors
       tafel: q.art === "tafel" ? q.tafel || "#1" : "#1",
       tonne: q.art === "abfall" ? q.tafel : "",
       feed: q.art === "nachrichten" ? q.tafel : "",
-      drehung: q.art === "grundriss" && import_grundriss.DREHUNGEN.find((g) => g === q.tafel) || "0",
+      drehung: ["grundriss", "sprechen"].includes(q.art) && import_grundriss.DREHUNGEN.find((g) => g === q.tafel) || "0",
       bedienung: q.art === "thermostat" && q.tafel === "regler" ? "regler" : "knoepfe",
       ...dpDaten(
         "",
@@ -519,7 +520,7 @@ function ausFormular(d, alt) {
     } else {
       Object.assign(q, dps);
     }
-    q.tafel = art === "tafel" ? s(k.tafel) || "#1" : art === "abfall" ? s(k.tonne) : art === "nachrichten" ? s(k.feed).slice(0, 40) : art === "thermostat" && s(k.bedienung) === "regler" ? "regler" : art === "grundriss" ? (_a = import_grundriss.DREHUNGEN.find((g) => g === s(k.drehung))) != null ? _a : "0" : "";
+    q.tafel = art === "tafel" ? s(k.tafel) || "#1" : art === "abfall" ? s(k.tonne) : art === "nachrichten" ? s(k.feed).slice(0, 40) : art === "thermostat" && s(k.bedienung) === "regler" ? "regler" : art === "grundriss" || art === "sprechen" ? (_a = import_grundriss.DREHUNGEN.find((g) => g === s(k.drehung))) != null ? _a : "0" : "";
     return {
       seite: zahl(k.seite, 1, import_einstellungen.SEITEN_MAX, 1),
       x: zahl(k.x, 1, 12, 1),
@@ -639,7 +640,7 @@ function kachelFelder(raster, tafeln, tonnen, feeds) {
       label: t("Plan drehen", "Rotate the plan"),
       options: import_grundriss.DREHUNGEN.map((g) => ({ label: DREHUNG_NAMEN[g], value: g })),
       default: "0",
-      hidden: ist("art", "grundriss"),
+      hidden: ist("art", "grundriss", "sprechen"),
       xs: 12,
       sm: 6,
       md: 4
@@ -652,6 +653,16 @@ function kachelFelder(raster, tafeln, tonnen, feeds) {
         "The plan and the devices of the rooms are in the instance settings, tab Floor plan. A landscape plan fits 4 \xD7 3 cells, a portrait one 4 \xD7 6. Needs Tab5 firmware 0.13 or newer."
       ),
       hidden: ist("art", "grundriss"),
+      xs: 12
+    },
+    {
+      type: "staticText",
+      attr: "_sprechen",
+      text: t(
+        "F\xFCllt immer die ganze Seite, also eine eigene Seite daf\xFCr nehmen. R\xE4ume im Plan sind w\xE4hlbar, wenn ein Display so hei\xDFt wie der Raum. Ein liegender Plan passt am besten. Braucht Tab5-Firmware 0.16 oder neuer.",
+        "Always fills the whole page, so give it a page of its own. A room on the plan can be chosen if a display has the same name as the room. A landscape plan fits best. Needs Tab5 firmware 0.16 or newer."
+      ),
+      hidden: ist("art", "sprechen"),
       xs: 12
     },
     ...Object.entries(dpFelder("", "art", import_einstellungen.ARTEN)).map(([attr, f]) => ({ ...f, attr })),

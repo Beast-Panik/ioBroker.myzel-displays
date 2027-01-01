@@ -193,7 +193,8 @@ export interface Abfall {
 
 // Grundriss, schon gedreht; alle Maße in Zentimetern, Linien als x, y, x, y, …
 export interface Grundriss {
-    art: 'grundriss';
+    // sprechen: derselbe Plan zum Auswählen der Räume, die zuhören (ab Tab5 0.16)
+    art: 'grundriss' | 'sprechen';
     titel: string;
     breite: number;
     hoehe: number;
@@ -456,6 +457,13 @@ export interface SperreVomDisplay {
     nr: number;
 }
 
+export type SprechenVomDisplay =
+    // an: Empfänger, fehlt = alle anderen
+    | { t: 'sprechStart'; n: number; an?: string[] }
+    // 100 ms Ton, IMA-ADPCM mit 16 kHz, Base64url
+    | { t: 'sprechTon'; n: number; i: number; d: string }
+    | { t: 'sprechEnde'; n: number };
+
 export type VomDisplay =
     | Ereignis
     | { t: 'ble'; geraete: BleGeraet[] }
@@ -467,6 +475,7 @@ export type VomDisplay =
     | { t: 'bleEmpfang'; kanal: number; daten: string[] }
     | { t: 'bleGetrennt'; kanal: number; grund: string; bytes: number }
     | SperreVomDisplay
+    | SprechenVomDisplay
     | { t: 'messwerte'; werte: DisplayMesswerte }
     | { t: 'hole'; ab: number; laenge: number }
     | { t: 'update'; stand: 'laedt' | 'fertig' | 'fehler'; prozent?: number; text?: string }

@@ -17,6 +17,7 @@ export const ARTEN = [
     'nachrichten',
     'abfall',
     'grundriss',
+    'sprechen',
 ] as const;
 export type Art = (typeof ARTEN)[number];
 
@@ -35,7 +36,8 @@ export interface Zeile {
 // dp4 (Farbe); thermostat: dp (Ist), dp2 (Soll), tafel = „regler“ für einen Regler statt − und +; rollladen: dp (Position, 100 = offen), dp2 (Stopp);
 // nachrichten: die Schlagzeilen der RSS-Quellen; abfall: tafel = Kennung der Tonne, leer = alle Tonnen;
 // sonne und mond: tafel = Ansicht (SONNEN_ANSICHTEN, MOND_ANSICHTEN), leer = die erste;
-// grundriss: tafel = Drehung im Uhrzeigersinn (0, 90, 180, 270), der Plan steht in den Instanzeinstellungen (grundriss.ts).
+// grundriss: tafel = Drehung im Uhrzeigersinn (0, 90, 180, 270), der Plan steht in den Instanzeinstellungen (grundriss.ts);
+// sprechen: wie grundriss, zum Auswählen der Empfänger; füllt immer die ganze Seite.
 export interface Quelle {
     art: Art;
     titel: string;
@@ -249,6 +251,13 @@ export function wochenplan(a: Anzeigeeinstellungen): string[] | null {
     const werktag = halbstunden(a.werktagVon, a.werktagBis);
     const wochenende = halbstunden(a.wochenendeVon, a.wochenendeBis);
     return [werktag, werktag, werktag, werktag, werktag, wochenende, wochenende];
+}
+
+// Nachts ist, wenn der Bildschirm nach seinem Zeitplan aus ist, ohne Zeitplan von 22 bis 7 Uhr (Ortszeit)
+export function nachts(a: Anzeigeeinstellungen, jetzt: Date): boolean {
+    const plan = wochenplan(a) ?? Array<string>(7).fill(halbstunden('07:00', '22:00'));
+    const bits = BigInt(`0x${plan[(jetzt.getDay() + 6) % 7]}`);
+    return ((bits >> BigInt(jetzt.getHours() * 2 + Math.floor(jetzt.getMinutes() / 30))) & 1n) === 0n;
 }
 
 // Alle Datenpunkte, die eine Quelle liest

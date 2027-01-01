@@ -39,6 +39,9 @@ const NACH_ANMELDUNG = new Set([
     'bleEmpfang',
     'bleGetrennt',
     'sperre',
+    'sprechStart',
+    'sprechTon',
+    'sprechEnde',
 ]);
 
 export const displayPruefer = (versionen: number[] = VERSIONEN): Nachrichtenpruefer =>

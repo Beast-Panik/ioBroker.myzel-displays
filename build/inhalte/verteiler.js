@@ -35,7 +35,8 @@ const TITEL = {
   rollladen: "Rollladen",
   nachrichten: "Nachrichten",
   abfall: "Abfall",
-  grundriss: "Grundriss"
+  grundriss: "Grundriss",
+  sprechen: "Sprechen"
 };
 const zahlAus = (val) => {
   const v = typeof val === "number" ? val : typeof val === "string" && val.trim() ? Number(val) : NaN;
@@ -262,7 +263,7 @@ class Verteiler {
     }
   }
   nachricht(id, n) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
     const d = this.displays.get(id);
     if (!d) {
       return;
@@ -289,12 +290,17 @@ class Verteiler {
       case "sperre":
         (_g = (_f = this.o).sperre) == null ? void 0 : _g.call(_f, id, n);
         break;
+      case "sprechStart":
+      case "sprechTon":
+      case "sprechEnde":
+        (_i = (_h = this.o).sprechen) == null ? void 0 : _i.call(_h, id, n);
+        break;
       case "bleSuche":
-        (_h = this.suchen.get(id)) == null ? void 0 : _h.fertig(n.geraete);
+        (_j = this.suchen.get(id)) == null ? void 0 : _j.fertig(n.geraete);
         break;
       case "bleProbe": {
         const { t: _t, ...e } = n;
-        (_i = this.proben.get(id)) == null ? void 0 : _i.fertig(e);
+        (_k = this.proben.get(id)) == null ? void 0 : _k.fertig(e);
         break;
       }
       case "bleGeraete":
@@ -302,7 +308,7 @@ class Verteiler {
       case "bleGesendet":
       case "bleEmpfang":
       case "bleGetrennt":
-        (_j = this.o.durchreiche) == null ? void 0 : _j.nachricht(id, n);
+        (_l = this.o.durchreiche) == null ? void 0 : _l.nachricht(id, n);
         break;
     }
   }
@@ -338,7 +344,8 @@ class Verteiler {
       return `p${i}`;
     });
     const seiten = [];
-    e.kacheln.forEach((k, i) => {
+    e.kacheln.forEach((k0, i) => {
+      const k = k0.quelle.art === "sprechen" ? { ...k0, x: 1, y: 1, b: raster.spalten, h: raster.zeilen } : k0;
       if (k.quelle.art === "leer" || k.x > raster.spalten || k.y > raster.zeilen) {
         return;
       }
@@ -688,11 +695,12 @@ class Verteiler {
           schreibbar: (_l = i == null ? void 0 : i.schreibbar) != null ? _l : false
         };
       }
+      case "sprechen":
       case "grundriss": {
         const g = this.o.grundriss;
         return (g == null ? void 0 : g.plan) ? (0, import_grundriss.grundrissInhalt)(g.plan, q) : {
-          art: "grundriss",
-          titel: (q.titel || TITEL.grundriss).slice(0, 40),
+          art: q.art,
+          titel: (q.titel || TITEL[q.art]).slice(0, 40),
           breite: 100,
           hoehe: 100,
           aussen: [],

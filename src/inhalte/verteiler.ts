@@ -33,6 +33,7 @@ import type {
     Stand,
     Tafel,
     SperreVomDisplay,
+    SprechenVomDisplay,
     Tagwetter,
     BleFund,
     BleGeraet,
@@ -99,6 +100,8 @@ export interface VerteilerOptionen {
     durchreiche?: { nachricht: (id: string, n: VomDisplay) => void; displayGetrennt: (id: string) => void };
     // Sperrmodus (sperre.ts)
     sperre?: (id: string, n: SperreVomDisplay) => void;
+    // Sprechen von Display zu Display (sprechen.ts)
+    sprechen?: (id: string, n: SprechenVomDisplay) => void;
     // Grundriss mit den Geräten der Räume (grundriss.ts)
     grundriss?: { plan?: Plan; fehler?: string; geraete: Raumgeraet[] };
     verzoegerungMs?: number;
@@ -128,6 +131,7 @@ const TITEL: Record<string, string> = {
     nachrichten: 'Nachrichten',
     abfall: 'Abfall',
     grundriss: 'Grundriss',
+    sprechen: 'Sprechen',
 };
 
 const zahlAus = (val: unknown): number | null => {
@@ -399,6 +403,11 @@ export class Verteiler {
             case 'sperre':
                 this.o.sperre?.(id, n);
                 break;
+            case 'sprechStart':
+            case 'sprechTon':
+            case 'sprechEnde':
+                this.o.sprechen?.(id, n);
+                break;
             case 'bleSuche':
                 this.suchen.get(id)?.fertig(n.geraete);
                 break;
@@ -449,7 +458,8 @@ export class Verteiler {
             return `p${i}`;
         });
         const seiten: Stand['seiten'] = [];
-        e.kacheln.forEach((k, i) => {
+        e.kacheln.forEach((k0, i) => {
+            const k = k0.quelle.art === 'sprechen' ? { ...k0, x: 1, y: 1, b: raster.spalten, h: raster.zeilen } : k0;
             if (k.quelle.art === 'leer' || k.x > raster.spalten || k.y > raster.zeilen) {
                 return;
             }
@@ -812,13 +822,14 @@ export class Verteiler {
                     schreibbar: i?.schreibbar ?? false,
                 };
             }
+            case 'sprechen':
             case 'grundriss': {
                 const g = this.o.grundriss;
                 return g?.plan
                     ? grundrissInhalt(g.plan, q)
                     : {
-                          art: 'grundriss',
-                          titel: (q.titel || TITEL.grundriss).slice(0, 40),
+                          art: q.art,
+                          titel: (q.titel || TITEL[q.art]).slice(0, 40),
                           breite: 100,
                           hoehe: 100,
                           aussen: [],

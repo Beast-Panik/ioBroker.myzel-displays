@@ -40,6 +40,7 @@ export const ART_NAMEN: Record<Art, Text> = {
     nachrichten: t('Nachrichten (RSS)', 'News (RSS)'),
     abfall: t('Abfallkalender', 'Waste calendar'),
     grundriss: t('Grundriss', 'Floor plan'),
+    sprechen: t('Sprechen (Durchruf)', 'Talk (intercom)'),
 };
 
 // Drehung des Grundrisses im Uhrzeigersinn; die Beschriftung bleibt aufrecht
@@ -51,7 +52,7 @@ const DREHUNG_NAMEN: Record<(typeof DREHUNGEN)[number], Text> = {
 };
 
 // Nur auf den weiteren Seiten; die Startseite zeigt sie nicht
-const NUR_KACHEL: Art[] = ['thermostat', 'rollladen', 'nachrichten', 'grundriss'];
+const NUR_KACHEL: Art[] = ['thermostat', 'rollladen', 'nachrichten', 'grundriss', 'sprechen'];
 // Nur auf der Startseite
 const NUR_START: Art[] = ['mond'];
 
@@ -486,7 +487,7 @@ export function formular(
             tafel: q.art === 'tafel' ? q.tafel || '#1' : '#1',
             tonne: q.art === 'abfall' ? q.tafel : '',
             feed: q.art === 'nachrichten' ? q.tafel : '',
-            drehung: (q.art === 'grundriss' && DREHUNGEN.find(g => g === q.tafel)) || '0',
+            drehung: (['grundriss', 'sprechen'].includes(q.art) && DREHUNGEN.find(g => g === q.tafel)) || '0',
             bedienung: q.art === 'thermostat' && q.tafel === 'regler' ? 'regler' : 'knoepfe',
             ...dpDaten(
                 '',
@@ -570,7 +571,7 @@ export function ausFormular(
                     ? s(k.feed).slice(0, 40)
                     : art === 'thermostat' && s(k.bedienung) === 'regler'
                       ? 'regler'
-                      : art === 'grundriss'
+                      : art === 'grundriss' || art === 'sprechen'
                         ? (DREHUNGEN.find(g => g === s(k.drehung)) ?? '0')
                         : '';
         return {
@@ -709,7 +710,7 @@ function kachelFelder(
             label: t('Plan drehen', 'Rotate the plan'),
             options: DREHUNGEN.map(g => ({ label: DREHUNG_NAMEN[g], value: g })),
             default: '0',
-            hidden: ist('art', 'grundriss'),
+            hidden: ist('art', 'grundriss', 'sprechen'),
             xs: 12,
             sm: 6,
             md: 4,
@@ -722,6 +723,16 @@ function kachelFelder(
                 'The plan and the devices of the rooms are in the instance settings, tab Floor plan. A landscape plan fits 4 × 3 cells, a portrait one 4 × 6. Needs Tab5 firmware 0.13 or newer.',
             ),
             hidden: ist('art', 'grundriss'),
+            xs: 12,
+        },
+        {
+            type: 'staticText',
+            attr: '_sprechen',
+            text: t(
+                'Füllt immer die ganze Seite, also eine eigene Seite dafür nehmen. Räume im Plan sind wählbar, wenn ein Display so heißt wie der Raum. Ein liegender Plan passt am besten. Braucht Tab5-Firmware 0.16 oder neuer.',
+                'Always fills the whole page, so give it a page of its own. A room on the plan can be chosen if a display has the same name as the room. A landscape plan fits best. Needs Tab5 firmware 0.16 or newer.',
+            ),
+            hidden: ist('art', 'sprechen'),
             xs: 12,
         },
         ...Object.entries(dpFelder('', 'art', ARTEN)).map(([attr, f]) => ({ ...f, attr })),

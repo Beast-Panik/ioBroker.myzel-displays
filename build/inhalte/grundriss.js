@@ -32,6 +32,7 @@ __export(grundriss_exports, {
   planAus: () => planAus,
   raumId: () => raumId,
   raumPassend: () => raumPassend,
+  raumVon: () => raumVon,
   raumgeraeteAus: () => raumgeraeteAus,
   vorschlag: () => vorschlag
 });
@@ -142,8 +143,8 @@ const geraetId = (raum, geraet) => `r${raum}g${geraet}`;
 function grundrissInhalt(plan, q) {
   const p = gedreht(plan, q.tafel);
   return {
-    art: "grundriss",
-    titel: (q.titel || "Grundriss").slice(0, 40),
+    art: q.art === "sprechen" ? "sprechen" : "grundriss",
+    titel: (q.titel || (q.art === "sprechen" ? "Sprechen" : "Grundriss")).slice(0, 40),
     breite: cm(p.breite),
     hoehe: cm(p.hoehe),
     aussen: flach(p.aussen),
@@ -250,6 +251,12 @@ function raumPassend(raum, namen) {
     return s.length >= 3 && r.some((x) => x.length >= 3 && (s.startsWith(x) || x.startsWith(s)));
   });
 }
+function raumVon(plan, name) {
+  var _a, _b;
+  const gleich = ((_a = plan == null ? void 0 : plan.raeume) != null ? _a : []).findIndex((r) => schlicht(r.name) === schlicht(name));
+  const i = gleich >= 0 ? gleich : ((_b = plan == null ? void 0 : plan.raeume) != null ? _b : []).findIndex((r) => raumPassend(r, [name]) !== void 0);
+  return i >= 0 ? raumId(i) : void 0;
+}
 const REIHENFOLGE = { messwerte: 0, thermostat: 1, licht: 2, rollladen: 3, schalter: 4 };
 const ZIGBEE = /^(zigbee2mqtt\.\d+)\.(group_\d+)?/;
 function gruppenInstanzen(raeume) {
@@ -346,6 +353,7 @@ function vorschlag(plan, raeume, vorhanden, gruppen = /* @__PURE__ */ new Map())
   planAus,
   raumId,
   raumPassend,
+  raumVon,
   raumgeraeteAus,
   vorschlag
 });

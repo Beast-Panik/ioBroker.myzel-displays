@@ -32,6 +32,12 @@
         },
         {
             "$ref": "#/$defs/sperre"
+        },
+        {
+            "$ref": "#/$defs/sprechen"
+        },
+        {
+            "$ref": "#/$defs/sprechTon"
         }
     ],
     "$defs": {
@@ -675,6 +681,83 @@
                     "description": "SHA-256 über Salz und Code als Text, hexadezimal",
                     "type": "string",
                     "pattern": "^[0-9a-f]{64}$"
+                }
+            }
+        },
+        "sprechen": {
+            "description": "Sprechen von Display zu Display, nur an Tab5 ab 0.16.0. bereit: wer erreichbar ist; frei und besetzt: Antwort auf sprechStart; start und ende: für die Empfänger; ende mit n: der Adapter hat das Sprechen beendet",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "stand"],
+            "properties": {
+                "t": {
+                    "const": "sprechen"
+                },
+                "stand": {
+                    "enum": ["bereit", "frei", "besetzt", "start", "ende"]
+                },
+                "n": {
+                    "$ref": "gemeinsam.schema.json#/$defs/nummer"
+                },
+                "text": {
+                    "type": "string",
+                    "maxLength": 80
+                },
+                "von": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "laut": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                },
+                "displays": {
+                    "type": "array",
+                    "maxItems": 32,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["id", "name", "da"],
+                        "properties": {
+                            "id": {
+                                "$ref": "gemeinsam.schema.json#/$defs/displayId"
+                            },
+                            "name": {
+                                "type": "string",
+                                "maxLength": 40
+                            },
+                            "da": {
+                                "type": "boolean"
+                            },
+                            "raum": {
+                                "description": "Kennung im Grundriss (Inhalt sprechen); fehlt = in keinem Raum des Plans",
+                                "$ref": "gemeinsam.schema.json#/$defs/inhaltId"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "sprechTon": {
+            "description": "Ton des sprechenden Displays, unverändert weitergereicht",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "i", "d"],
+            "properties": {
+                "t": {
+                    "const": "sprechTon"
+                },
+                "i": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                },
+                "d": {
+                    "type": "string",
+                    "minLength": 1072,
+                    "maxLength": 1072,
+                    "pattern": "^[A-Za-z0-9_-]*$"
                 }
             }
         }

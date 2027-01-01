@@ -64,13 +64,14 @@ export function vorschauSvg(e: VorschauEingabe, plan?: Plan): string {
         if (art === 'leer') {
             return;
         }
+        const voll = art === 'sprechen'; // immer die ganze Seite
         kacheln.push({
             nr: i + 1,
             seite: ganz(o.seite, 1, SEITEN_MAX, 1),
-            x: ganz(o.x, 1, 12, 1),
-            y: ganz(o.y, 1, 16, 1),
-            b: ganz(o.b, 1, 12, 1),
-            h: ganz(o.h, 1, 16, 1),
+            x: voll ? 1 : ganz(o.x, 1, 12, 1),
+            y: voll ? 1 : ganz(o.y, 1, 16, 1),
+            b: voll ? spalten : ganz(o.b, 1, 12, 1),
+            h: voll ? zeilen : ganz(o.h, 1, 16, 1),
             art,
             titel: typeof o.titel === 'string' ? o.titel.trim() : '',
             drehung: typeof o.drehung === 'string' ? o.drehung : '0',
@@ -142,8 +143,14 @@ export function vorschauSvg(e: VorschauEingabe, plan?: Plan): string {
                 `<rect x="${f(x0)}" y="${f(y0)}" width="${f(kw)}" height="${f(kh)}" rx="${DISPLAY.radius / MASS}" fill="${rot ? FARBE.fehlerGrund : FARBE.flaeche}" fill-opacity="${rot ? 0.6 : 1}"${rot ? ` stroke="${FARBE.fehler}" stroke-width="1.5"` : ''}/>`,
                 `<text x="${f(x0 + 5)}" y="${f(y0 + 11)}" font-size="6.5" fill="${FARBE.akzent}">${xml(kurz(`${k.nr} · ${ART_NAMEN[k.art].de}`, zeichen))}</text>`,
             );
-            if (k.art === 'grundriss' && plan) {
-                teile.push(planSvg(gedreht(plan, k.drehung), x0 + 4, y0 + 15, kw - 8, kh - 19));
+            if ((k.art === 'grundriss' || k.art === 'sprechen') && plan) {
+                const ph = k.art === 'sprechen' ? (kh - 19) * 0.45 : kh - 19;
+                teile.push(planSvg(gedreht(plan, k.drehung), x0 + 4, y0 + 15, kw - 8, ph));
+                if (k.art === 'sprechen') {
+                    teile.push(
+                        `<circle cx="${f(x0 + kw / 2)}" cy="${f(y0 + kh * 0.75)}" r="${f(kw * 0.18)}" fill="${FARBE.akzent}"/>`,
+                    );
+                }
             } else if (k.titel && kh >= 24) {
                 teile.push(
                     `<text x="${f(x0 + 5)}" y="${f(y0 + 22)}" font-size="8" fill="${FARBE.text}">${xml(kurz(k.titel, Math.floor((kw - 10) / 4.6)))}</text>`,

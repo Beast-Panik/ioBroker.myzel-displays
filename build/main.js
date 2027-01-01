@@ -40,6 +40,7 @@ var import_verteilung = require("./firmware/verteilung");
 var import_durchreiche = require("./inhalte/durchreiche");
 var import_einstellungen2 = require("./inhalte/einstellungen");
 var import_sperre = require("./inhalte/sperre");
+var import_sprechen = require("./inhalte/sprechen");
 var import_verteiler = require("./inhalte/verteiler");
 var import_grundriss = require("./inhalte/grundriss");
 var import_iobroker_daten = require("./iobroker-daten");
@@ -63,6 +64,7 @@ class MyzelDisplays extends utils.Adapter {
   firmware;
   durchreiche;
   sperre;
+  sprechen;
   quellen;
   ble;
   beendet = false;
@@ -71,19 +73,20 @@ class MyzelDisplays extends utils.Adapter {
     super({ ...options, name: "myzel-displays" });
     this.on("ready", this.onReady.bind(this));
     this.on("objectChange", (id, obj) => {
-      var _a, _b, _c, _d, _e;
+      var _a, _b, _c, _d, _e, _f;
       const display = (0, import_ablage.displayIdAus)(this.namespace, id);
       const ble = id.startsWith(`${this.namespace}.ble.`) ? (0, import_ble.macAus)(id.slice(this.namespace.length + 5)) : void 0;
       if (display && id === `${this.namespace}.displays.${display}`) {
         void ((_a = this.server) == null ? void 0 : _a.dienst.objektGeaendert(display));
         void ((_b = this.verteiler) == null ? void 0 : _b.einstellungenGeaendert(display));
+        void ((_c = this.sprechen) == null ? void 0 : _c.melde().catch((e) => this.log.debug(`Sprechen: ${e.message}`)));
         if (!obj) {
-          (_c = this.sperre) == null ? void 0 : _c.entfernt(display);
+          (_d = this.sperre) == null ? void 0 : _d.entfernt(display);
         }
       } else if (ble && id === `${this.namespace}.ble.${ble}`) {
-        (_d = this.ble) == null ? void 0 : _d.objektGeaendert(ble, obj);
+        (_e = this.ble) == null ? void 0 : _e.objektGeaendert(ble, obj);
       } else if (!id.startsWith(`${this.namespace}.`)) {
-        (_e = this.verteiler) == null ? void 0 : _e.objektGeaendert(id);
+        (_f = this.verteiler) == null ? void 0 : _f.objektGeaendert(id);
       }
     });
     this.on("stateChange", (id, state) => this.zustand(id, state));
@@ -274,6 +277,10 @@ class MyzelDisplays extends utils.Adapter {
       sperre: (id, n) => {
         var _a2;
         return void ((_a2 = this.sperre) == null ? void 0 : _a2.nachricht(id, n));
+      },
+      sprechen: (id, n) => {
+        var _a2;
+        return (_a2 = this.sprechen) == null ? void 0 : _a2.nachricht(id, n);
       }
     });
     const sperre = new import_sperre.Sperre({
@@ -293,6 +300,17 @@ class MyzelDisplays extends utils.Adapter {
     });
     await sperre.starte();
     this.sperre = sperre;
+    const sprechen = this.sprechen = new import_sprechen.Sprechen({
+      log: this.log,
+      displays: async () => Promise.all((await ablage.alle()).map(async (id) => ({ id, name: await ablage.name(id) }))),
+      sende: (id, n) => verteiler.sende(id, n),
+      gesperrt: () => sperre.gesperrt,
+      laut: (id) => {
+        const a = verteiler.anzeige(id);
+        return a && (0, import_einstellungen2.nachts)(a, /* @__PURE__ */ new Date()) ? import_sprechen.LAUT_NACHTS : import_sprechen.LAUT;
+      },
+      raum: (name) => (0, import_grundriss.raumVon)(plan.plan, name)
+    });
     this.durchreiche = new import_durchreiche.Durchreiche({
       befehl: (id, b) => verteiler.befehl(id, b),
       anzeige: (id) => verteiler.anzeige(id),
@@ -314,12 +332,15 @@ class MyzelDisplays extends utils.Adapter {
       beobachter: {
         angemeldet: (id, ziel) => {
           firmware.angemeldet(id, ziel);
-          void verteiler.angemeldet(id, ziel).then(() => sperre.angemeldet(id)).then(() => quellen.tafelnJetzt()).catch((e) => this.log.warn(`Display ${id}: Aufbau nicht gesendet: ${e.message}`));
+          void verteiler.angemeldet(id, ziel).then(() => sperre.angemeldet(id)).then(() => sprechen.angemeldet(id, ziel.geraet.firmware)).then(() => quellen.tafelnJetzt()).catch((e) => this.log.warn(`Display ${id}: Aufbau nicht gesendet: ${e.message}`));
         },
         nachricht: (id, n) => verteiler.nachricht(id, n),
         getrennt: (id, ziel) => {
           firmware.getrennt(id, ziel);
           verteiler.getrennt(id, ziel);
+          if (!verteiler.verbundene().includes(id)) {
+            void sprechen.getrennt(id).catch((e) => this.log.debug(`Sprechen: ${e.message}`));
+          }
         }
       }
     });
@@ -739,16 +760,17 @@ class MyzelDisplays extends utils.Adapter {
     return gespeichert;
   }
   onUnload(callback) {
-    var _a, _b, _c, _d, _e, _f, _g;
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     try {
       this.beendet = true;
       (_a = this.quellen) == null ? void 0 : _a.beende();
       (_b = this.durchreiche) == null ? void 0 : _b.beende();
-      (_c = this.sperre) == null ? void 0 : _c.beende();
-      (_d = this.verteiler) == null ? void 0 : _d.beende();
-      (_e = this.firmware) == null ? void 0 : _e.beende();
+      (_c = this.sprechen) == null ? void 0 : _c.beende();
+      (_d = this.sperre) == null ? void 0 : _d.beende();
+      (_e = this.verteiler) == null ? void 0 : _e.beende();
+      (_f = this.firmware) == null ? void 0 : _f.beende();
       void this.setState("info.connection", false, true);
-      ((_g = (_f = this.server) == null ? void 0 : _f.beende()) != null ? _g : Promise.resolve()).catch((fehler) => this.log.error(`Fehler beim Beenden: ${fehler.message}`)).finally(callback);
+      ((_h = (_g = this.server) == null ? void 0 : _g.beende()) != null ? _h : Promise.resolve()).catch((fehler) => this.log.error(`Fehler beim Beenden: ${fehler.message}`)).finally(callback);
     } catch (error) {
       this.log.error(`Fehler beim Beenden: ${error.message}`);
       callback();

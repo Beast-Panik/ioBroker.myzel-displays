@@ -15,11 +15,12 @@ import { pruefeEinstellungen } from './einstellungen';
 import { type Mitgeliefert, mitgelieferteAbbilder } from './firmware/mitgeliefert';
 import { Firmwareverteilung } from './firmware/verteilung';
 import { Durchreiche, instanzen, namensanfaenge } from './inhalte/durchreiche';
-import { einstellungenAus, mitHelligkeit } from './inhalte/einstellungen';
+import { einstellungenAus, mitHelligkeit, nachts } from './inhalte/einstellungen';
 import { Sperre } from './inhalte/sperre';
+import { LAUT, LAUT_NACHTS, Sprechen } from './inhalte/sprechen';
 import type { BleProbeAuftrag, Sender, VomDisplay } from './inhalte/typen';
 import { type Quellstand, Verteiler } from './inhalte/verteiler';
-import { type Geraetezeile, gruppenInstanzen, planAus, raumgeraeteAus, vorschlag } from './inhalte/grundriss';
+import { type Geraetezeile, gruppenInstanzen, planAus, raumVon, raumgeraeteAus, vorschlag } from './inhalte/grundriss';
 import { IoBrokerDaten, raeumeLesen, zigbeeGruppen } from './iobroker-daten';
 import { httpAbruf } from './quellen/abruf';
 import {
@@ -53,6 +54,7 @@ class MyzelDisplays extends utils.Adapter {
     private firmware?: Firmwareverteilung;
     private durchreiche?: Durchreiche;
     private sperre?: Sperre;
+    private sprechen?: Sprechen;
     private quellen?: Quellen;
     private ble?: BleAblage;
     private beendet = false;
@@ -69,6 +71,7 @@ class MyzelDisplays extends utils.Adapter {
             if (display && id === `${this.namespace}.displays.${display}`) {
                 void this.server?.dienst.objektGeaendert(display);
                 void this.verteiler?.einstellungenGeaendert(display);
+                void this.sprechen?.melde().catch((e: Error) => this.log.debug(`Sprechen: ${e.message}`));
                 if (!obj) {
                     this.sperre?.entfernt(display);
                 }
@@ -265,6 +268,7 @@ class MyzelDisplays extends utils.Adapter {
                 displayGetrennt: id => this.durchreiche?.displayGetrennt(id),
             },
             sperre: (id, n) => void this.sperre?.nachricht(id, n),
+            sprechen: (id, n) => this.sprechen?.nachricht(id, n),
         });
         const sperre = new Sperre({
             code: typeof this.config.sperrCode === 'string' ? this.config.sperrCode.trim() : '',
@@ -284,6 +288,18 @@ class MyzelDisplays extends utils.Adapter {
         });
         await sperre.starte();
         this.sperre = sperre;
+        const sprechen = (this.sprechen = new Sprechen({
+            log: this.log,
+            displays: async () =>
+                Promise.all((await ablage.alle()).map(async id => ({ id, name: await ablage.name(id) }))),
+            sende: (id, n) => verteiler.sende(id, n),
+            gesperrt: () => sperre.gesperrt,
+            laut: id => {
+                const a = verteiler.anzeige(id);
+                return a && nachts(a, new Date()) ? LAUT_NACHTS : LAUT;
+            },
+            raum: name => raumVon(plan.plan, name),
+        }));
         this.durchreiche = new Durchreiche({
             befehl: (id, b) => verteiler.befehl(id, b),
             anzeige: id => verteiler.anzeige(id),
@@ -308,6 +324,7 @@ class MyzelDisplays extends utils.Adapter {
                     void verteiler
                         .angemeldet(id, ziel)
                         .then(() => sperre.angemeldet(id))
+                        .then(() => sprechen.angemeldet(id, ziel.geraet.firmware))
                         .then(() => quellen.tafelnJetzt())
                         .catch((e: Error) => this.log.warn(`Display ${id}: Aufbau nicht gesendet: ${e.message}`));
                 },
@@ -315,6 +332,9 @@ class MyzelDisplays extends utils.Adapter {
                 getrennt: (id, ziel) => {
                     firmware.getrennt(id, ziel);
                     verteiler.getrennt(id, ziel);
+                    if (!verteiler.verbundene().includes(id)) {
+                        void sprechen.getrennt(id).catch((e: Error) => this.log.debug(`Sprechen: ${e.message}`));
+                    }
                 },
             },
         });
@@ -788,6 +808,7 @@ class MyzelDisplays extends utils.Adapter {
             this.beendet = true;
             this.quellen?.beende();
             this.durchreiche?.beende();
+            this.sprechen?.beende();
             this.sperre?.beende();
             this.verteiler?.beende();
             this.firmware?.beende();
