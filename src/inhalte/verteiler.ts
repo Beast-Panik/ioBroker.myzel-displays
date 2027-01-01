@@ -33,6 +33,7 @@ import type {
     Sender,
     Stand,
     Tafel,
+    AbwesendVomDisplay,
     SperreVomDisplay,
     SprechenVomDisplay,
     Tagwetter,
@@ -103,6 +104,8 @@ export interface VerteilerOptionen {
     sperre?: (id: string, n: SperreVomDisplay) => void;
     // Sprechen von Display zu Display (sprechen.ts)
     sprechen?: (id: string, n: SprechenVomDisplay) => void;
+    // Abwesend-Knopf (abwesend.ts)
+    abwesend?: (id: string, n: AbwesendVomDisplay) => void;
     // Grundriss mit den Geräten der Räume (grundriss.ts)
     grundriss?: { plan?: Plan; fehler?: string; geraete: Raumgeraet[] };
     verzoegerungMs?: number;
@@ -408,6 +411,9 @@ export class Verteiler {
                 break;
             case 'sperre':
                 this.o.sperre?.(id, n);
+                break;
+            case 'abwesend':
+                this.o.abwesend?.(id, n);
                 break;
             case 'sprechStart':
             case 'sprechTon':

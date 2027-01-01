@@ -457,6 +457,13 @@ export interface SperreVomDisplay {
     nr: number;
 }
 
+// Abwesend-Knopf: code nur zum Ausschalten nach der Gehzeit
+export interface AbwesendVomDisplay {
+    t: 'abwesend';
+    an: boolean;
+    code?: string;
+}
+
 export type SprechenVomDisplay =
     // an: Empfänger, fehlt = alle anderen
     | { t: 'sprechStart'; n: number; an?: string[] }
@@ -475,6 +482,7 @@ export type VomDisplay =
     | { t: 'bleEmpfang'; kanal: number; daten: string[] }
     | { t: 'bleGetrennt'; kanal: number; grund: string; bytes: number }
     | SperreVomDisplay
+    | AbwesendVomDisplay
     | SprechenVomDisplay
     | { t: 'messwerte'; werte: DisplayMesswerte }
     | { t: 'hole'; ab: number; laenge: number }

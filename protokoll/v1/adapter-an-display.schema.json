@@ -38,6 +38,9 @@
         },
         {
             "$ref": "#/$defs/sprechTon"
+        },
+        {
+            "$ref": "#/$defs/abwesend"
         }
     ],
     "$defs": {
@@ -681,6 +684,49 @@
                     "description": "SHA-256 über Salz und Code als Text, hexadezimal",
                     "type": "string",
                     "pattern": "^[0-9a-f]{64}$"
+                }
+            }
+        },
+        "abwesend": {
+            "description": "Stand von Anwesend und Abwesend, nur an Tab5 ab 0.17.0: nach jeder Anmeldung, bei jeder Änderung und als Antwort auf abwesend",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "da", "stand", "code"],
+            "properties": {
+                "t": {
+                    "const": "abwesend"
+                },
+                "da": {
+                    "description": "false: keinen Knopf zeigen",
+                    "type": "boolean"
+                },
+                "stand": {
+                    "description": "aus = anwesend, gehen = Zeit zum Gehen läuft, an = scharf",
+                    "enum": ["aus", "gehen", "an"]
+                },
+                "rest": {
+                    "description": "Millisekunden bis scharf, nur bei gehen",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3600000
+                },
+                "code": {
+                    "description": "true: am Display mit dem Code ausschaltbar",
+                    "type": "boolean"
+                },
+                "antwort": {
+                    "description": "code = Code nötig, falsch = Code falsch, warten = zu viele Versuche, weiter in sek Sekunden",
+                    "enum": ["code", "falsch", "warten"]
+                },
+                "sek": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30
+                },
+                "text": {
+                    "description": "Hinweis, warum nicht umgestellt wurde",
+                    "type": "string",
+                    "maxLength": 80
                 }
             }
         },

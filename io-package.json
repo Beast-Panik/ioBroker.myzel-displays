@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.29",
+        "version": "0.1.30",
         "news": {
+            "0.1.30": {
+                "en": "Away button on the home page for the alarm of the adapter myzel-app (from 0.9.7): a tap starts one minute to leave, a ring counts down and a second tap cancels; after that the button shows a shield and switching off needs the unlock code of the displays. The adapter checks the code, after five wrong entries it waits 30 seconds. Can be switched off for each display (Tab5 firmware 0.17.0)",
+                "de": "Abwesend-Knopf auf der Startseite für den Alarm des Adapters myzel-app (ab 0.9.7): Ein Tipp startet eine Minute zum Gehen, ein Ring zählt herunter, und ein zweiter Tipp bricht ab; danach zeigt der Knopf ein Schild, und Ausschalten braucht den Sperrcode der Displays. Den Code prüft der Adapter, nach fünf falschen Eingaben wartet er 30 Sekunden. Je Display abschaltbar (Tab5-Firmware 0.17.0)"
+            },
             "0.1.29": {
                 "en": "New device: Myzel Echo, a small talk device without a screen based on the M5Stack ATOM Echo. Hold the button to talk to all displays, and it plays what the others say. It has its own card with rename, restart, firmware update and remove; its firmware 0.1.0 comes with the adapter",
                 "de": "Neues Gerät: Myzel Echo, ein kleines Sprechgerät ohne Bildschirm auf Basis des M5Stack ATOM Echo. Taste halten und zu allen Displays sprechen, und es gibt wieder, was die anderen sagen. Es hat eine eigene Karte mit Umbenennen, Neustart, Firmware-Update und Entfernen; seine Firmware 0.1.0 kommt mit dem Adapter"

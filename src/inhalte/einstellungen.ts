@@ -70,6 +70,8 @@ export interface Anzeigeeinstellungen {
     wachSek: number;
     // Weitere Seiten: ohne Berührung so viele Sekunden, dann zurück zur Startseite; 0 = nie
     startNachSek: number;
+    // Abwesend-Knopf auf der Startseite (Tab5 ab 0.17.0), nur mit dem Adapter myzel-app
+    abwesendKnopf: boolean;
     // Sensoren: Bewegen weckt (Lagesensor), Bewegungsmelder aus ioBroker weckt, Geräuschpegel,
     // Bluetooth-Proxy
     bewegungWeckt: boolean;
@@ -142,6 +144,7 @@ export function vorgabe(): DisplayEinstellungen {
             wochenendeBis: '23:00',
             wachSek: 30,
             startNachSek: 60,
+            abwesendKnopf: true,
             bewegungWeckt: true,
             weckDp: '',
             geraeusch: false,
@@ -216,6 +219,7 @@ export function einstellungenAus(w: unknown): DisplayEinstellungen {
             wochenendeBis: uhrzeit(a.wochenendeBis, v.anzeige.wochenendeBis),
             wachSek: ganz(a.wachSek, 5, 3600, v.anzeige.wachSek),
             startNachSek: ganz(a.startNachSek, 0, 3600, v.anzeige.startNachSek),
+            abwesendKnopf: jaNein(a.abwesendKnopf, v.anzeige.abwesendKnopf),
             bewegungWeckt: jaNein(a.bewegungWeckt, v.anzeige.bewegungWeckt),
             weckDp: datenpunkt(a.weckDp),
             geraeusch: jaNein(a.geraeusch, v.anzeige.geraeusch),

@@ -50,7 +50,7 @@
     "Lock mode": "Lock mode",
     "Lock mode help": "Locked displays show a large flashing warning sign and accept no input until the code is entered on the display. The correct code releases all displays. The data point sperre.alle always locks and releases all displays together. The lock survives restarts and works without a connection to ioBroker. Requires Tab5 firmware 0.12.0 or newer.",
     "Unlock code (4 digits)": "Unlock code (4 digits)",
-    "Empty = lock mode off": "Empty: lock mode not available",
+    "Empty = lock mode off": "Empty: lock mode not available, and away can be switched off on a display only during the minute to leave",
     "Exactly 4 digits": "Exactly 4 digits",
     "Floor plan": "Floor plan",
     "Floor plan help": "Paste the floor plan here once. It stays in ioBroker and on your displays. Then add a tile „Floor plan“ to a page of the display; there you also choose the rotation.",

@@ -40,6 +40,7 @@ var import_verteilung = require("./firmware/verteilung");
 var import_durchreiche = require("./inhalte/durchreiche");
 var import_einstellungen2 = require("./inhalte/einstellungen");
 var import_sperre = require("./inhalte/sperre");
+var import_abwesend = require("./inhalte/abwesend");
 var import_sprechen = require("./inhalte/sprechen");
 var import_verteiler = require("./inhalte/verteiler");
 var import_grundriss = require("./inhalte/grundriss");
@@ -57,6 +58,7 @@ const pruefeProbe = (0, import_schema.erstellePruefer)({ $ref: `${import_adapter
   import_gemeinsam_schema.default,
   import_adapter_an_display_schema.default
 ]);
+const ALARM = "myzel-app.0.alarm";
 class MyzelDisplays extends utils.Adapter {
   server;
   betrieb;
@@ -64,7 +66,9 @@ class MyzelDisplays extends utils.Adapter {
   firmware;
   durchreiche;
   sperre;
+  abwesend;
   sprechen;
+  alarmDa = false;
   quellen;
   ble;
   beendet = false;
@@ -73,20 +77,23 @@ class MyzelDisplays extends utils.Adapter {
     super({ ...options, name: "myzel-displays" });
     this.on("ready", this.onReady.bind(this));
     this.on("objectChange", (id, obj) => {
-      var _a, _b, _c, _d, _e, _f;
+      var _a, _b, _c, _d, _e, _f, _g;
       const display = (0, import_ablage.displayIdAus)(this.namespace, id);
       const ble = id.startsWith(`${this.namespace}.ble.`) ? (0, import_ble.macAus)(id.slice(this.namespace.length + 5)) : void 0;
       if (display && id === `${this.namespace}.displays.${display}`) {
         void ((_a = this.server) == null ? void 0 : _a.dienst.objektGeaendert(display));
-        void ((_b = this.verteiler) == null ? void 0 : _b.einstellungenGeaendert(display));
-        void ((_c = this.sprechen) == null ? void 0 : _c.melde().catch((e) => this.log.debug(`Sprechen: ${e.message}`)));
+        void ((_c = (_b = this.verteiler) == null ? void 0 : _b.einstellungenGeaendert(display)) == null ? void 0 : _c.then(() => {
+          var _a2;
+          return (_a2 = this.abwesend) == null ? void 0 : _a2.melde(display);
+        }));
+        void ((_d = this.sprechen) == null ? void 0 : _d.melde().catch((e) => this.log.debug(`Sprechen: ${e.message}`)));
         if (!obj) {
-          (_d = this.sperre) == null ? void 0 : _d.entfernt(display);
+          (_e = this.sperre) == null ? void 0 : _e.entfernt(display);
         }
       } else if (ble && id === `${this.namespace}.ble.${ble}`) {
-        (_e = this.ble) == null ? void 0 : _e.objektGeaendert(ble, obj);
+        (_f = this.ble) == null ? void 0 : _f.objektGeaendert(ble, obj);
       } else if (!id.startsWith(`${this.namespace}.`)) {
-        (_f = this.verteiler) == null ? void 0 : _f.objektGeaendert(id);
+        (_g = this.verteiler) == null ? void 0 : _g.objektGeaendert(id);
       }
     });
     this.on("stateChange", (id, state) => this.zustand(id, state));
@@ -282,6 +289,10 @@ class MyzelDisplays extends utils.Adapter {
       sprechen: (id, n) => {
         var _a2;
         return (_a2 = this.sprechen) == null ? void 0 : _a2.nachricht(id, n);
+      },
+      abwesend: (id, n) => {
+        var _a2;
+        return void ((_a2 = this.abwesend) == null ? void 0 : _a2.nachricht(id, n));
       }
     });
     const sperre = new import_sperre.Sperre({
@@ -313,6 +324,18 @@ class MyzelDisplays extends utils.Adapter {
       },
       raum: (name) => (0, import_grundriss.raumVon)(plan.plan, name)
     });
+    const abwesend = this.abwesend = new import_abwesend.Abwesend({
+      log: this.log,
+      code: typeof this.config.sperrCode === "string" ? this.config.sperrCode.trim() : "",
+      gesperrt: () => sperre.gesperrt,
+      knopf: (id) => {
+        var _a2, _b2;
+        return (_b2 = (_a2 = verteiler.anzeige(id)) == null ? void 0 : _a2.abwesendKnopf) != null ? _b2 : false;
+      },
+      sende: (id, n) => verteiler.sende(id, n),
+      schreibe: async (an) => void await this.setForeignStateAsync(`${ALARM}.abwesend`, an, false)
+    });
+    await this.alarmLesen();
     this.durchreiche = new import_durchreiche.Durchreiche({
       befehl: (id, b) => verteiler.befehl(id, b),
       anzeige: (id) => verteiler.anzeige(id),
@@ -334,13 +357,14 @@ class MyzelDisplays extends utils.Adapter {
       beobachter: {
         angemeldet: (id, ziel) => {
           firmware.angemeldet(id, ziel);
-          void verteiler.angemeldet(id, ziel).then(() => verteiler.sprechgeraet(id) ? void 0 : sperre.angemeldet(id)).then(() => sprechen.angemeldet(id, ziel.geraet)).then(() => quellen.tafelnJetzt()).catch((e) => this.log.warn(`Display ${id}: Aufbau nicht gesendet: ${e.message}`));
+          void verteiler.angemeldet(id, ziel).then(() => verteiler.sprechgeraet(id) ? void 0 : sperre.angemeldet(id)).then(() => sprechen.angemeldet(id, ziel.geraet)).then(() => this.alarmLesen()).then(() => abwesend.angemeldet(id, ziel.geraet)).then(() => quellen.tafelnJetzt()).catch((e) => this.log.warn(`Display ${id}: Aufbau nicht gesendet: ${e.message}`));
         },
         nachricht: (id, n) => verteiler.nachricht(id, n),
         getrennt: (id, ziel) => {
           firmware.getrennt(id, ziel);
           verteiler.getrennt(id, ziel);
           if (!verteiler.verbundene().includes(id)) {
+            abwesend.getrennt(id);
             void sprechen.getrennt(id).catch((e) => this.log.debug(`Sprechen: ${e.message}`));
           }
         }
@@ -388,7 +412,7 @@ class MyzelDisplays extends utils.Adapter {
   }
   // Befehle über die Datenpunkte anzeige.* und radio.*; Inhalte aus fremden Datenpunkten
   zustand(id, state) {
-    var _a, _b;
+    var _a, _b, _c;
     const praefix = `${this.namespace}.displays.`;
     if (id === `${this.namespace}.sperre.alle`) {
       if (state && !state.ack) {
@@ -396,8 +420,11 @@ class MyzelDisplays extends utils.Adapter {
       }
       return;
     }
+    if (id === `${ALARM}.scharfAb`) {
+      (_b = this.abwesend) == null ? void 0 : _b.setze(state ? Number(state.val) : void 0);
+    }
     if (!id.startsWith(praefix)) {
-      (_b = this.verteiler) == null ? void 0 : _b.zustandGeaendert(id, state ? { val: state.val, ts: state.ts } : void 0);
+      (_c = this.verteiler) == null ? void 0 : _c.zustandGeaendert(id, state ? { val: state.val, ts: state.ts } : void 0);
       return;
     }
     if (!state || state.ack) {
@@ -419,6 +446,20 @@ class MyzelDisplays extends utils.Adapter {
         this.log.warn(`Display ${display}: ${name} nicht umgesetzt (${(_a2 = r.text) != null ? _a2 : "unbekannt"})`);
       }
     });
+  }
+  // Gibt es Anwesend und Abwesend in myzel-app? Auch nachträglich installiert, daher bei jeder Anmeldung eines Displays
+  async alarmLesen() {
+    var _a, _b, _c;
+    if (this.alarmDa) {
+      return;
+    }
+    const da = await this.getForeignObjectAsync(`${ALARM}.abwesend`);
+    if (!da) {
+      return;
+    }
+    this.alarmDa = true;
+    await this.subscribeForeignStatesAsync(`${ALARM}.scharfA*`);
+    (_c = this.abwesend) == null ? void 0 : _c.setze(Number((_b = (_a = await this.getForeignStateAsync(`${ALARM}.scharfAb`)) == null ? void 0 : _a.val) != null ? _b : 0));
   }
   async helligkeitAmDisplay(ablage, id, werte) {
     try {
@@ -762,17 +803,18 @@ class MyzelDisplays extends utils.Adapter {
     return gespeichert;
   }
   onUnload(callback) {
-    var _a, _b, _c, _d, _e, _f, _g, _h;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     try {
       this.beendet = true;
       (_a = this.quellen) == null ? void 0 : _a.beende();
       (_b = this.durchreiche) == null ? void 0 : _b.beende();
       (_c = this.sprechen) == null ? void 0 : _c.beende();
       (_d = this.sperre) == null ? void 0 : _d.beende();
-      (_e = this.verteiler) == null ? void 0 : _e.beende();
-      (_f = this.firmware) == null ? void 0 : _f.beende();
+      (_e = this.abwesend) == null ? void 0 : _e.beende();
+      (_f = this.verteiler) == null ? void 0 : _f.beende();
+      (_g = this.firmware) == null ? void 0 : _g.beende();
       void this.setState("info.connection", false, true);
-      ((_h = (_g = this.server) == null ? void 0 : _g.beende()) != null ? _h : Promise.resolve()).catch((fehler) => this.log.error(`Fehler beim Beenden: ${fehler.message}`)).finally(callback);
+      ((_i = (_h = this.server) == null ? void 0 : _h.beende()) != null ? _i : Promise.resolve()).catch((fehler) => this.log.error(`Fehler beim Beenden: ${fehler.message}`)).finally(callback);
     } catch (error) {
       this.log.error(`Fehler beim Beenden: ${error.message}`);
       callback();

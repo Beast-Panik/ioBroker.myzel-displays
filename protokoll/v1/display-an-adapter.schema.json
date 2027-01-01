@@ -66,6 +66,9 @@
         },
         {
             "$ref": "#/$defs/sprechEnde"
+        },
+        {
+            "$ref": "#/$defs/abwesend"
         }
     ],
     "$defs": {
@@ -953,6 +956,24 @@
                     "minLength": 1072,
                     "maxLength": 1072,
                     "pattern": "^[A-Za-z0-9_-]*$"
+                }
+            }
+        },
+        "abwesend": {
+            "description": "Abwesend-Knopf: ein- oder ausschalten. code nur zum Ausschalten nach der Gehzeit, der Adapter prüft ihn",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "an"],
+            "properties": {
+                "t": {
+                    "const": "abwesend"
+                },
+                "an": {
+                    "type": "boolean"
+                },
+                "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}$"
                 }
             }
         },

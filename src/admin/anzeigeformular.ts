@@ -431,6 +431,15 @@ export function formular(
             xs: 12,
             newLine: true,
         },
+        abwesendKnopf: {
+            type: 'checkbox',
+            label: t(
+                'Abwesend-Knopf auf der Startseite (braucht den Adapter myzel-app)',
+                'Away button on the home page (needs the adapter myzel-app)',
+            ),
+            xs: 12,
+            newLine: true,
+        },
         ble: {
             type: 'checkbox',
             label: t(
@@ -602,6 +611,7 @@ export function ausFormular(
             wochenendeBis: s(d.wochenendeBis) || alt.anzeige.wochenendeBis,
             wachSek: zahl(d.wachSek, 5, 3600, alt.anzeige.wachSek),
             startNachSek: zahl(d.startNachSek, 0, 3600, alt.anzeige.startNachSek),
+            abwesendKnopf: d.abwesendKnopf !== false,
             bewegungWeckt: d.bewegungWeckt !== false,
             weckDp: s(d.weckDp),
             geraeusch: d.geraeusch === true,

@@ -29,6 +29,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var dienst_exports = {};
 __export(dienst_exports, {
   Dienst: () => Dienst,
+  NACH_ANMELDUNG: () => NACH_ANMELDUNG,
   adapterPruefer: () => adapterPruefer,
   displayPruefer: () => displayPruefer
 });
@@ -58,7 +59,8 @@ const NACH_ANMELDUNG = /* @__PURE__ */ new Set([
   "sperre",
   "sprechStart",
   "sprechTon",
-  "sprechEnde"
+  "sprechEnde",
+  "abwesend"
 ]);
 const displayPruefer = (versionen = import_anmeldetypen.VERSIONEN) => new import_schema.Nachrichtenpruefer(import_display_an_adapter_schema.default, [import_gemeinsam_schema.default], versionen);
 const adapterPruefer = (versionen = import_anmeldetypen.VERSIONEN) => new import_schema.Nachrichtenpruefer(import_adapter_an_display_schema.default, [import_gemeinsam_schema.default], versionen);
@@ -232,6 +234,7 @@ class Dienst {
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   Dienst,
+  NACH_ANMELDUNG,
   adapterPruefer,
   displayPruefer
 });

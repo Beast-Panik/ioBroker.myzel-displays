@@ -17,6 +17,7 @@ import { Firmwareverteilung } from './firmware/verteilung';
 import { Durchreiche, instanzen, namensanfaenge } from './inhalte/durchreiche';
 import { einstellungenAus, mitHelligkeit, nachts } from './inhalte/einstellungen';
 import { Sperre } from './inhalte/sperre';
+import { Abwesend } from './inhalte/abwesend';
 import { LAUT, LAUT_NACHTS, Sprechen } from './inhalte/sprechen';
 import type { BleProbeAuftrag, Sender, VomDisplay } from './inhalte/typen';
 import { type Quellstand, Verteiler } from './inhalte/verteiler';
@@ -47,6 +48,9 @@ const pruefeProbe = erstellePruefer({ $ref: `${adapterAnDisplay.$id}#/$defs/befe
     adapterAnDisplay,
 ]);
 
+// Anwesend und Abwesend führt der Adapter myzel-app
+const ALARM = 'myzel-app.0.alarm';
+
 class MyzelDisplays extends utils.Adapter {
     private server?: Server;
     private betrieb?: Betrieb;
@@ -54,7 +58,9 @@ class MyzelDisplays extends utils.Adapter {
     private firmware?: Firmwareverteilung;
     private durchreiche?: Durchreiche;
     private sperre?: Sperre;
+    private abwesend?: Abwesend;
     private sprechen?: Sprechen;
+    private alarmDa = false;
     private quellen?: Quellen;
     private ble?: BleAblage;
     private beendet = false;
@@ -70,7 +76,7 @@ class MyzelDisplays extends utils.Adapter {
                 : undefined;
             if (display && id === `${this.namespace}.displays.${display}`) {
                 void this.server?.dienst.objektGeaendert(display);
-                void this.verteiler?.einstellungenGeaendert(display);
+                void this.verteiler?.einstellungenGeaendert(display)?.then(() => this.abwesend?.melde(display));
                 void this.sprechen?.melde().catch((e: Error) => this.log.debug(`Sprechen: ${e.message}`));
                 if (!obj) {
                     this.sperre?.entfernt(display);
@@ -270,6 +276,7 @@ class MyzelDisplays extends utils.Adapter {
             },
             sperre: (id, n) => void this.sperre?.nachricht(id, n),
             sprechen: (id, n) => this.sprechen?.nachricht(id, n),
+            abwesend: (id, n) => void this.abwesend?.nachricht(id, n),
         });
         const sperre = new Sperre({
             code: typeof this.config.sperrCode === 'string' ? this.config.sperrCode.trim() : '',
@@ -302,6 +309,15 @@ class MyzelDisplays extends utils.Adapter {
             },
             raum: name => raumVon(plan.plan, name),
         }));
+        const abwesend = (this.abwesend = new Abwesend({
+            log: this.log,
+            code: typeof this.config.sperrCode === 'string' ? this.config.sperrCode.trim() : '',
+            gesperrt: () => sperre.gesperrt,
+            knopf: id => verteiler.anzeige(id)?.abwesendKnopf ?? false,
+            sende: (id, n) => verteiler.sende(id, n),
+            schreibe: async an => void (await this.setForeignStateAsync(`${ALARM}.abwesend`, an, false)),
+        }));
+        await this.alarmLesen();
         this.durchreiche = new Durchreiche({
             befehl: (id, b) => verteiler.befehl(id, b),
             anzeige: id => verteiler.anzeige(id),
@@ -327,6 +343,8 @@ class MyzelDisplays extends utils.Adapter {
                         .angemeldet(id, ziel)
                         .then(() => (verteiler.sprechgeraet(id) ? undefined : sperre.angemeldet(id)))
                         .then(() => sprechen.angemeldet(id, ziel.geraet))
+                        .then(() => this.alarmLesen())
+                        .then(() => abwesend.angemeldet(id, ziel.geraet))
                         .then(() => quellen.tafelnJetzt())
                         .catch((e: Error) => this.log.warn(`Display ${id}: Aufbau nicht gesendet: ${e.message}`));
                 },
@@ -335,6 +353,7 @@ class MyzelDisplays extends utils.Adapter {
                     firmware.getrennt(id, ziel);
                     verteiler.getrennt(id, ziel);
                     if (!verteiler.verbundene().includes(id)) {
+                        abwesend.getrennt(id);
                         void sprechen.getrennt(id).catch((e: Error) => this.log.debug(`Sprechen: ${e.message}`));
                     }
                 },
@@ -391,6 +410,9 @@ class MyzelDisplays extends utils.Adapter {
             }
             return;
         }
+        if (id === `${ALARM}.scharfAb`) {
+            this.abwesend?.setze(state ? Number(state.val) : undefined);
+        }
         if (!id.startsWith(praefix)) {
             this.verteiler?.zustandGeaendert(id, state ? { val: state.val, ts: state.ts } : undefined);
             return;
@@ -413,6 +435,21 @@ class MyzelDisplays extends utils.Adapter {
                 this.log.warn(`Display ${display}: ${name} nicht umgesetzt (${r.text ?? 'unbekannt'})`);
             }
         });
+    }
+
+    // Gibt es Anwesend und Abwesend in myzel-app? Auch nachträglich installiert, daher bei jeder Anmeldung eines Displays
+    private async alarmLesen(): Promise<void> {
+        if (this.alarmDa) {
+            return;
+        }
+        const da = await this.getForeignObjectAsync(`${ALARM}.abwesend`);
+        if (!da) {
+            return;
+        }
+        this.alarmDa = true;
+        // Muster statt Name: Zeigt eine Kachel denselben Datenpunkt und wird entfernt, meldet der Verteiler nur den Namen ab
+        await this.subscribeForeignStatesAsync(`${ALARM}.scharfA*`);
+        this.abwesend?.setze(Number((await this.getForeignStateAsync(`${ALARM}.scharfAb`))?.val ?? 0));
     }
 
     private async helligkeitAmDisplay(
@@ -812,6 +849,7 @@ class MyzelDisplays extends utils.Adapter {
             this.durchreiche?.beende();
             this.sprechen?.beende();
             this.sperre?.beende();
+            this.abwesend?.beende();
             this.verteiler?.beende();
             this.firmware?.beende();
             void this.setState('info.connection', false, true);

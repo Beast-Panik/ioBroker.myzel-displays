@@ -269,7 +269,7 @@ class Verteiler {
     }
   }
   nachricht(id, n) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
     const d = this.displays.get(id);
     if (!d) {
       return;
@@ -296,17 +296,20 @@ class Verteiler {
       case "sperre":
         (_g = (_f = this.o).sperre) == null ? void 0 : _g.call(_f, id, n);
         break;
+      case "abwesend":
+        (_i = (_h = this.o).abwesend) == null ? void 0 : _i.call(_h, id, n);
+        break;
       case "sprechStart":
       case "sprechTon":
       case "sprechEnde":
-        (_i = (_h = this.o).sprechen) == null ? void 0 : _i.call(_h, id, n);
+        (_k = (_j = this.o).sprechen) == null ? void 0 : _k.call(_j, id, n);
         break;
       case "bleSuche":
-        (_j = this.suchen.get(id)) == null ? void 0 : _j.fertig(n.geraete);
+        (_l = this.suchen.get(id)) == null ? void 0 : _l.fertig(n.geraete);
         break;
       case "bleProbe": {
         const { t: _t, ...e } = n;
-        (_k = this.proben.get(id)) == null ? void 0 : _k.fertig(e);
+        (_m = this.proben.get(id)) == null ? void 0 : _m.fertig(e);
         break;
       }
       case "bleGeraete":
@@ -314,7 +317,7 @@ class Verteiler {
       case "bleGesendet":
       case "bleEmpfang":
       case "bleGetrennt":
-        (_l = this.o.durchreiche) == null ? void 0 : _l.nachricht(id, n);
+        (_n = this.o.durchreiche) == null ? void 0 : _n.nachricht(id, n);
         break;
     }
   }

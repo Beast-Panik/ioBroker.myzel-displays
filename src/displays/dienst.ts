@@ -24,7 +24,7 @@ export interface Sitzungsziel {
 }
 
 // Nachrichten, die nach der Anmeldung erlaubt sind
-const NACH_ANMELDUNG = new Set([
+export const NACH_ANMELDUNG = new Set([
     'ereignis',
     'messwerte',
     'hole',
@@ -42,6 +42,7 @@ const NACH_ANMELDUNG = new Set([
     'sprechStart',
     'sprechTon',
     'sprechEnde',
+    'abwesend',
 ]);
 
 export const displayPruefer = (versionen: number[] = VERSIONEN): Nachrichtenpruefer =>
