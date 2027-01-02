@@ -398,12 +398,15 @@ class MyzelDisplays extends utils.Adapter {
         await this.subscribeObjectsAsync('displays.*');
         await this.subscribeObjectsAsync('ble.*');
         await this.subscribeStatesAsync('displays.*');
-        await this.subscribeStatesAsync('sperre.alle');
+        // Muster statt Name: Zeigt eine Kachel denselben Datenpunkt und wird entfernt, meldet der Verteiler nur den Namen ab
+        await this.subscribeStatesAsync('sperre.all*');
     }
 
     // Befehle über die Datenpunkte anzeige.* und radio.*; Inhalte aus fremden Datenpunkten
     private zustand(id: string, state: ioBroker.State | null | undefined): void {
         const praefix = `${this.namespace}.displays.`;
+        // Kacheln können auch eigene Datenpunkte zeigen, etwa „Sperren“: immer zuerst weitergeben
+        this.verteiler?.zustandGeaendert(id, state ? { val: state.val, ts: state.ts } : undefined);
         if (id === `${this.namespace}.sperre.alle`) {
             if (state && !state.ack) {
                 void this.sperre?.schalte(istAn(state.val));
@@ -413,11 +416,7 @@ class MyzelDisplays extends utils.Adapter {
         if (id === `${ALARM}.scharfAb`) {
             this.abwesend?.setze(state ? Number(state.val) : undefined);
         }
-        if (!id.startsWith(praefix)) {
-            this.verteiler?.zustandGeaendert(id, state ? { val: state.val, ts: state.ts } : undefined);
-            return;
-        }
-        if (!state || state.ack) {
+        if (!id.startsWith(praefix) || !state || state.ack) {
             return;
         }
         const rest = id.slice(praefix.length);

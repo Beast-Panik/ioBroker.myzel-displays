@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-displays",
-        "version": "0.1.31",
+        "version": "0.1.32",
         "news": {
+            "0.1.32": {
+                "en": "Tiles that show a state of this adapter, such as a switch for locking all displays, now follow every change, also after unlocking with the code. Removing such a tile no longer stops the lock switch from working",
+                "de": "Kacheln, die einen Datenpunkt dieses Adapters zeigen, etwa ein Schalter zum Sperren aller Displays, folgen jetzt jeder Änderung, auch nach dem Entsperren mit Code. Wird eine solche Kachel entfernt, funktioniert der Sperrschalter trotzdem weiter"
+            },
             "0.1.31": {
                 "en": "Home page: one menu button at the top right instead of up to three buttons, so no value is covered any more; it opens floor plan, talk and away. While there is time to leave, a ring and the remaining seconds show at the menu button; when the alarm is on, it carries a shield and the displays are locked: every touch leads to the code entry (Tab5 firmware 0.18.0)",
                 "de": "Startseite: ein Menüknopf oben rechts statt bis zu drei Knöpfen, damit kein Wert mehr verdeckt wird; er öffnet Grundriss, Sprechen und Abwesend. In der Zeit zum Gehen zeigt der Menüknopf einen Ring und die Restsekunden; ist der Alarm an, trägt er ein Schild, und die Displays sind gesperrt: Jede Berührung führt zur Codeeingabe (Tab5-Firmware 0.18.0)"

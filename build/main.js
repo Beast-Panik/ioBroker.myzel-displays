@@ -408,26 +408,23 @@ class MyzelDisplays extends utils.Adapter {
     await this.subscribeObjectsAsync("displays.*");
     await this.subscribeObjectsAsync("ble.*");
     await this.subscribeStatesAsync("displays.*");
-    await this.subscribeStatesAsync("sperre.alle");
+    await this.subscribeStatesAsync("sperre.all*");
   }
   // Befehle über die Datenpunkte anzeige.* und radio.*; Inhalte aus fremden Datenpunkten
   zustand(id, state) {
     var _a, _b, _c;
     const praefix = `${this.namespace}.displays.`;
+    (_a = this.verteiler) == null ? void 0 : _a.zustandGeaendert(id, state ? { val: state.val, ts: state.ts } : void 0);
     if (id === `${this.namespace}.sperre.alle`) {
       if (state && !state.ack) {
-        void ((_a = this.sperre) == null ? void 0 : _a.schalte(istAn(state.val)));
+        void ((_b = this.sperre) == null ? void 0 : _b.schalte(istAn(state.val)));
       }
       return;
     }
     if (id === `${ALARM}.scharfAb`) {
-      (_b = this.abwesend) == null ? void 0 : _b.setze(state ? Number(state.val) : void 0);
+      (_c = this.abwesend) == null ? void 0 : _c.setze(state ? Number(state.val) : void 0);
     }
-    if (!id.startsWith(praefix)) {
-      (_c = this.verteiler) == null ? void 0 : _c.zustandGeaendert(id, state ? { val: state.val, ts: state.ts } : void 0);
-      return;
-    }
-    if (!state || state.ack) {
+    if (!id.startsWith(praefix) || !state || state.ack) {
       return;
     }
     const rest = id.slice(praefix.length);
